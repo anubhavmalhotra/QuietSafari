@@ -72,7 +72,7 @@ class RuleTests(unittest.TestCase):
         yahoo = 'https://www.yahoo.com/'
         other = 'https://example.org/'
         banner = 'https://1.athwartwhoafat.com/player/www.yahoo.com/659/ad'
-        self.assertTrue(blocked(self.ads, banner, yahoo, resource='document'))
+        self.assertFalse(blocked(self.ads, banner, yahoo, resource='document'))
         self.assertFalse(blocked(self.ads, banner, other, resource='document'))
         def selectors(page):
             return {action['selector'] for action in actions(self.ads, page, page, resource='document', third=False)
@@ -81,6 +81,14 @@ class RuleTests(unittest.TestCase):
         sponsored_card = '#conbar-content > div:has(> a[rel~="sponsored"])'
         self.assertTrue({wrapper, sponsored_card} <= selectors(yahoo))
         self.assertTrue({wrapper, sponsored_card}.isdisjoint(selectors(other)))
+    def test_yahoo_player_exception_is_scoped(self):
+        seed = (ROOT/'Filters/ads.txt').read_text()
+        rules, _ = u.compile_lists(seed, upstream='||athwartwhoafat.com^')
+        player = 'https://0.athwartwhoafat.com/player/www.yahoo.com/659/15/a/creative'
+        yahoo = 'https://www.yahoo.com/'
+        self.assertFalse(blocked(rules, player, yahoo, resource='document'))
+        self.assertTrue(blocked(rules, player, 'https://example.org/', resource='document'))
+        self.assertTrue(blocked(rules, 'https://0.athwartwhoafat.com/other.js', yahoo))
     def test_modifiers_and_unsupported_rules(self):
         rules,stats=u.compile_lists('||seed.example.net^',upstream='\n'.join(['||ads.example.net^$script,third-party,domain=example.org','||bad.example.net^$redirect=noopjs','||mixed.example.net^$domain=example.org|~www.example.org','||unsafe.example.net^','@@||unsafe.example.net^$unsupported','example.org##.ad-widget','example.org#@#.ad-widget']))
         self.assertTrue(blocked(rules,'https://ads.example.net/a','https://www.example.org/'))

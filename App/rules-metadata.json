@@ -1,10 +1,11 @@
 {
-  "generated_at": "2026-11-30T04:13:04.244664+00:00",
+  "generated_at": "2026-11-30T05:29:06.753055+00:00",
   "categories": {
     "ads": {
       "seed_accepted_lines": 180,
       "rules": 181,
-      "block": 146,
+      "block": 145,
+      "ignore-previous-rules": 1,
       "css-display-none": 35,
       "source": {
         "name": "Bundled seed only"

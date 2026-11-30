@@ -44,7 +44,8 @@
 ||ads.yahoo.com^$third-party
 ||adtech.yahooinc.com^$third-party
 ||adserver.yahoo.com^$third-party
-||athwartwhoafat.com/player/www.yahoo.com/$third-party,domain=yahoo.com
+! Leave Yahoo's player request intact to avoid retries. Hide its ad placement below.
+@@||athwartwhoafat.com/player/www.yahoo.com/$third-party,domain=yahoo.com
 ||bat.bing.com^$third-party
 ||ads.microsoft.com^$third-party
 ||ads.linkedin.com^$third-party
