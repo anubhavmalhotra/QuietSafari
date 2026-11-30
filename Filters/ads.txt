@@ -1,4 +1,4 @@
-! QuietSafari independently curated seed rules (not an EasyList snapshot).
+! QuietBrowse independently curated seed rules (not an EasyList snapshot).
 ! Dedicated advertising hosts; do not block shared media, auth or payment hosts wholesale.
 ||doubleclick.net^$third-party
 ||googlesyndication.com^$third-party

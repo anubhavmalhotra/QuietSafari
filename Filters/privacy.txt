@@ -1,4 +1,4 @@
-! QuietSafari independently curated optional privacy seed.
+! QuietBrowse independently curated optional privacy seed.
 ||google-analytics.com^$third-party
 ||analytics.google.com^$third-party
 ||googletagmanager.com^$third-party

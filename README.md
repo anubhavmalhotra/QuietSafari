@@ -1,17 +1,21 @@
-# QuietSafari
+# QuietBrowse Ad Blocker
 
-A native macOS Safari content-blocker starter, designed to block advertising and optionally tracking without inspecting browsing history or injecting scripts. The host app displays the status and ruleset metadata for two independent extensions and requests Safari to reload active rules.
+QuietBrowse is an open-source ad blocker for Safari on Mac, marketed by TryZeus LLC. It blocks common ad networks and sponsored placements, with optional tracker blocking. Filtering runs locally through Safari's native content blockers. The app shows extension status and can reload the bundled rules.
 
-## Quick start — Mac
+## Installation
+
+The planned Mac App Store release is a single app with both Safari extensions bundled. After installation, enable **QuietBrowse Ads** and optionally **QuietBrowse Privacy** in Safari → Settings → Extensions, then reload open pages. Safari keeps filtering when the app is closed. The app has no separate installer, login item, or background helper.
+
+## Build from source on Mac
 
 Requirements: macOS 13 or newer, a compatible Safari version, Xcode (16 or newer recommended), and Python 3.10+ for the optional updater. This distribution contains source and a pre-generated Xcode project, not a signed app.
 
-1. Clone this repository or extract the source ZIP, then open Terminal in the `QuietSafari` folder.
+1. Clone this repository or extract the source ZIP, then open Terminal in the project folder.
 2. **Recommended for broad coverage:** `python3 tools/update_rules.py`. This downloads EasyList and EasyPrivacy, converts the supported subset, and uses the Mac's WebKit compiler to check both lists before writing them. If the download or compilation fails, the bundled rules remain usable. To validate just the starter lists, run `python3 tools/update_rules.py --seed-only` instead.
 3. Run `python3 -m unittest discover -s tests -v`.
-4. Open `QuietSafari.xcodeproj` in Xcode. Choose the `QuietSafari` scheme and `My Mac` destination.
+4. Open `QuietBrowse.xcodeproj` in Xcode. Choose the `QuietBrowse` scheme and `My Mac` destination.
 5. In Signing & Capabilities, choose your development team for **all three targets**. If necessary, change the app's example bundle ID and ensure both extension IDs are the new app ID followed by `.ads` and `.privacy`. Build and run (Cmd-R). A locally signed development build may be sufficient; distribution requires the appropriate Apple signing and notarization or App Store setup.
-6. Open Safari → Settings → Extensions and enable **QuietSafari Ads** and, optionally, **QuietSafari Privacy**. Reload the pages you're testing. If the extensions do not appear, check that the app launches and its two `.appex` bundles are embedded in `Contents/PlugIns`; check signing and Safari's extension settings. No browser security settings need to be weakened as part of normal setup.
+6. Open Safari → Settings → Extensions and enable **QuietBrowse Ads** and, optionally, **QuietBrowse Privacy**. Reload the pages you're testing. If the extensions do not appear, check that the app launches and its two `.appex` bundles are embedded in `Contents/PlugIns`, then check signing and Safari's extension settings.
 
 ## Coverage
 

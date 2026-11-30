@@ -3,7 +3,7 @@ import SafariServices
 import AppKit
 
 @main
-struct QuietSafariApp: App {
+struct QuietBrowseApp: App {
     var body: some Scene {
         WindowGroup { Dashboard() }
             .windowResizability(.contentSize)
@@ -100,7 +100,7 @@ struct Dashboard: View {
                     .font(.system(size: 42, weight: .medium))
                     .foregroundStyle(Color.accentColor)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("QuietSafari").font(.system(size: 30, weight: .bold))
+                    Text("QuietBrowse").font(.system(size: 30, weight: .bold))
                     Text("A cleaner web. Privately.").foregroundStyle(.secondary)
                 }
                 Spacer()

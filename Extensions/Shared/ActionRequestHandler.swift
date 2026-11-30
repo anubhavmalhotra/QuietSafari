@@ -5,7 +5,7 @@ import OSLog
 /// events are requested, logged, or sent anywhere by this extension.
 final class ActionRequestHandler: NSObject, NSExtensionRequestHandling {
     private let logger = Logger(
-        subsystem: Bundle.main.bundleIdentifier ?? "QuietSafari",
+        subsystem: Bundle.main.bundleIdentifier ?? "QuietBrowse",
         category: "ContentBlocker"
     )
 

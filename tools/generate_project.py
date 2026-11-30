@@ -5,7 +5,7 @@ import hashlib
 import json
 import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
-PROJECT = ROOT/'QuietSafari.xcodeproj'
+PROJECT = ROOT/'QuietBrowse.xcodeproj'
 objects = {}
 def ident(name): return hashlib.sha1(name.encode()).hexdigest()[:24].upper()
 class Ref(str): pass
@@ -31,18 +31,19 @@ def group(name,children,display=None):
     return add(name,'PBXGroup',children=children,sourceTree='<group>',**({'name':display} if display else {}))
 common={'SDKROOT':'macosx','MACOSX_DEPLOYMENT_TARGET':'13.0','SWIFT_VERSION':'5.0','CLANG_ENABLE_MODULES':'YES','ENABLE_USER_SCRIPT_SANDBOXING':'YES','MARKETING_VERSION':'1.0','CURRENT_PROJECT_VERSION':'1','CODE_SIGN_STYLE':'Automatic','ENABLE_HARDENED_RUNTIME':'YES'}
 project_config=configs('Project',common)
-app_swift=file('AppSwift','App/QuietSafariApp.swift','sourcecode.swift')
+app_swift=file('AppSwift','App/QuietBrowseApp.swift','sourcecode.swift')
+app_assets=file('AppAssets','App/Assets.xcassets','folder.assetcatalog')
 metadata=file('Metadata','App/rules-metadata.json','text.json')
-app_ent=file('AppEnt','App/QuietSafari.entitlements','text.plist.entitlements')
+app_ent=file('AppEnt','App/QuietBrowse.entitlements','text.plist.entitlements')
 handler=file('Handler','Extensions/Shared/ActionRequestHandler.swift','sourcecode.swift')
 ext_ent=file('ExtEnt','Extensions/Shared/ContentBlocker.entitlements','text.plist.entitlements')
 appkit=file('AppKit','System/Library/Frameworks/AppKit.framework','wrapper.framework','SDKROOT')
-app_prod=product('AppProduct','QuietSafari.app','wrapper.application')
-app_group=group('AppGroup',[app_swift,metadata,app_ent],'App')
+app_prod=product('AppProduct','QuietBrowse.app','wrapper.application')
+app_group=group('AppGroup',[app_swift,app_assets,metadata,app_ent],'App')
 shared_group=group('SharedGroup',[handler,ext_ent,appkit],'Shared')
 ext_groups=[shared_group]; products=[app_prod]; targets=[]; embed=[]; dependencies=[]
 for title,slug in [('Ads','ads'),('Privacy','privacy')]:
-    name='QuietSafari'+title
+    name='QuietBrowse'+title
     prod=product(title+'Product',name+'.appex','wrapper.app-extension'); products.append(prod)
     plist=file(title+'Info','Extensions/'+title+'/Info.plist','text.plist.xml')
     rules=file(title+'Rules','Extensions/'+title+'/blockerList.json','text.json')
@@ -57,11 +58,11 @@ for title,slug in [('Ads','ads'),('Privacy','privacy')]:
     dependencies.append(add(title+'Dependency','PBXTargetDependency',target=target,targetProxy=proxy))
     embed.append(bfile(title+'Embed',prod,{'ATTRIBUTES':['RemoveHeadersOnCopy','CodeSignOnCopy']}))
 app_sources=phase('AppSources','PBXSourcesBuildPhase',[bfile('AppSwiftBuild',app_swift)])
-app_resources=phase('AppResources','PBXResourcesBuildPhase',[bfile('MetadataBuild',metadata)])
+app_resources=phase('AppResources','PBXResourcesBuildPhase',[bfile('AppAssetsBuild',app_assets),bfile('MetadataBuild',metadata)])
 app_frameworks=phase('AppFrameworks','PBXFrameworksBuildPhase',[])
 app_embed=phase('AppEmbed','PBXCopyFilesBuildPhase',embed,dstPath='',dstSubfolderSpec=13,name='Embed App Extensions')
-app_config=configs('App',{'PRODUCT_NAME':'QuietSafari','PRODUCT_BUNDLE_IDENTIFIER':'com.example.quietsafari','GENERATE_INFOPLIST_FILE':'YES','INFOPLIST_KEY_CFBundleDisplayName':'QuietSafari','INFOPLIST_KEY_LSApplicationCategoryType':'public.app-category.utilities','CODE_SIGN_ENTITLEMENTS':'App/QuietSafari.entitlements','LD_RUNPATH_SEARCH_PATHS':['$(inherited)','@executable_path/../Frameworks']})
-app_target=add('AppTarget','PBXNativeTarget',buildConfigurationList=app_config,buildPhases=[app_sources,app_frameworks,app_resources,app_embed],buildRules=[],dependencies=dependencies,name='QuietSafari',productName='QuietSafari',productReference=app_prod,productType='com.apple.product-type.application')
+app_config=configs('App',{'PRODUCT_NAME':'QuietBrowse','PRODUCT_BUNDLE_IDENTIFIER':'com.example.quietsafari','ASSETCATALOG_COMPILER_APPICON_NAME':'AppIcon','GENERATE_INFOPLIST_FILE':'YES','INFOPLIST_KEY_CFBundleDisplayName':'QuietBrowse','INFOPLIST_KEY_LSApplicationCategoryType':'public.app-category.utilities','CODE_SIGN_ENTITLEMENTS':'App/QuietBrowse.entitlements','LD_RUNPATH_SEARCH_PATHS':['$(inherited)','@executable_path/../Frameworks']})
+app_target=add('AppTarget','PBXNativeTarget',buildConfigurationList=app_config,buildPhases=[app_sources,app_frameworks,app_resources,app_embed],buildRules=[],dependencies=dependencies,name='QuietBrowse',productName='QuietBrowse',productReference=app_prod,productType='com.apple.product-type.application')
 product_group=group('Products',products,'Products')
 main_group=group('MainGroup',[app_group,group('ExtensionsGroup',ext_groups,'Extensions'),product_group])
 add('Project','PBXProject',attributes={'BuildIndependentTargetsInParallel':'YES','LastSwiftUpdateCheck':1600,'LastUpgradeCheck':1600,'TargetAttributes':{str(t):{'CreatedOnToolsVersion':'16.0'} for t in [app_target,*targets]}},buildConfigurationList=project_config,compatibilityVersion='Xcode 14.0',developmentRegion='en',hasScannedForEncodings=0,knownRegions=['en','Base'],mainGroup=main_group,productRefGroup=product_group,projectDirPath='',projectRoot='',targets=[app_target,*targets])
@@ -79,12 +80,12 @@ PROJECT.mkdir(exist_ok=True)
 scheme=f'''<?xml version="1.0" encoding="UTF-8"?>
 <Scheme LastUpgradeVersion="1600" version="1.7">
  <BuildAction parallelizeBuildables="YES" buildImplicitDependencies="YES">
-  <BuildActionEntries><BuildActionEntry buildForTesting="YES" buildForRunning="YES" buildForProfiling="YES" buildForArchiving="YES" buildForAnalyzing="YES"><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="{app_target}" BuildableName="QuietSafari.app" BlueprintName="QuietSafari" ReferencedContainer="container:QuietSafari.xcodeproj"/></BuildActionEntry></BuildActionEntries>
+  <BuildActionEntries><BuildActionEntry buildForTesting="YES" buildForRunning="YES" buildForProfiling="YES" buildForArchiving="YES" buildForAnalyzing="YES"><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="{app_target}" BuildableName="QuietBrowse.app" BlueprintName="QuietBrowse" ReferencedContainer="container:QuietBrowse.xcodeproj"/></BuildActionEntry></BuildActionEntries>
  </BuildAction>
  <TestAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.DebuggerFoundation.Launcher.LLDB" shouldUseLaunchSchemeArgsEnv="YES"/>
- <LaunchAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.DebuggerFoundation.Launcher.LLDB" launchStyle="0" useCustomWorkingDirectory="NO" ignoresPersistentStateOnLaunch="NO" debugDocumentVersioning="YES"><BuildableProductRunnable runnableDebuggingMode="0"><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="{app_target}" BuildableName="QuietSafari.app" BlueprintName="QuietSafari" ReferencedContainer="container:QuietSafari.xcodeproj"/></BuildableProductRunnable></LaunchAction>
- <ProfileAction buildConfiguration="Release" shouldUseLaunchSchemeArgsEnv="YES" savedToolIdentifier="" useCustomWorkingDirectory="NO" debugDocumentVersioning="YES"><BuildableProductRunnable runnableDebuggingMode="0"><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="{app_target}" BuildableName="QuietSafari.app" BlueprintName="QuietSafari" ReferencedContainer="container:QuietSafari.xcodeproj"/></BuildableProductRunnable></ProfileAction>
+ <LaunchAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.DebuggerFoundation.Launcher.LLDB" launchStyle="0" useCustomWorkingDirectory="NO" ignoresPersistentStateOnLaunch="NO" debugDocumentVersioning="YES"><BuildableProductRunnable runnableDebuggingMode="0"><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="{app_target}" BuildableName="QuietBrowse.app" BlueprintName="QuietBrowse" ReferencedContainer="container:QuietBrowse.xcodeproj"/></BuildableProductRunnable></LaunchAction>
+ <ProfileAction buildConfiguration="Release" shouldUseLaunchSchemeArgsEnv="YES" savedToolIdentifier="" useCustomWorkingDirectory="NO" debugDocumentVersioning="YES"><BuildableProductRunnable runnableDebuggingMode="0"><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="{app_target}" BuildableName="QuietBrowse.app" BlueprintName="QuietBrowse" ReferencedContainer="container:QuietBrowse.xcodeproj"/></BuildableProductRunnable></ProfileAction>
  <AnalyzeAction buildConfiguration="Debug"/>
  <ArchiveAction buildConfiguration="Release" revealArchiveInOrganizer="YES"/>
 </Scheme>'''
-path=PROJECT/'xcshareddata/xcschemes/QuietSafari.xcscheme'; path.parent.mkdir(parents=True,exist_ok=True); path.write_text(scheme+'\n')
+path=PROJECT/'xcshareddata/xcschemes/QuietBrowse.xcscheme'; path.parent.mkdir(parents=True,exist_ok=True); path.write_text(scheme+'\n')
