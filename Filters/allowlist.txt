@@ -1,0 +1,3 @@
+# One domain per line. Includes subdomains. Applied to both extensions.
+# Prefer Safari > Settings for This Website > Enable content blockers for live exceptions.
+# example.org
