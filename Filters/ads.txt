@@ -156,8 +156,8 @@
 ||youtube.com/pagead/
 ||youtube.com/api/stats/ads
 ||google.com/pagead/
-||google.com/aclk?
-||bing.com/aclick?
+||google.com/aclk?$script,image,xmlhttprequest,ping,subdocument
+||bing.com/aclick?$script,image,xmlhttprequest,ping,subdocument
 ||reddit.com/api/v1/ads/
 ! Cosmetic seed; targeted selectors, no text matching or arbitrary broad class names.
 ##ins.adsbygoogle
@@ -225,6 +225,11 @@ yahoo.com###strm li.cls-stream-ad
 yahoo.com###strm li.yahoo-nebula-dense-native-ad
 yahoo.com###strm li:has(> div > [id^="taboola-stream-fp-"])
 yahoo.com##[id^="taboola-stream-fp-"]
+! Yahoo Safari can rewrite IDs and advertising classes. Match only marked placements.
+yahoo.com##ul.cls-stream-list > li:not(.cls-card-story):has(.tbl-trecs-container)
+yahoo.com##ul.cls-stream-list > li:not(.cls-card-story):has([aria-label="Image for Taboola Advertising Unit"])
+yahoo.com##.tbl-trecs-container:has(a[rel~="sponsored"] [aria-label="Image for Taboola Advertising Unit"])
+yahoo.com##.cls-content-grid > div.border-y.overflow-x-hidden:has(> div.relative.mx-auto[style*="height:50px"]):has(+ #nca-homepage)
 amazon.com##[data-component-type="sp-sponsored-result"]
 amazon.com##[data-component-type="s-search-result"]:has(.s-sponsored-label-info-icon)
 amazon.co.uk,amazon.in,amazon.ca,amazon.de,amazon.fr,amazon.it,amazon.es,amazon.co.jp,amazon.com.au##[data-component-type="sp-sponsored-result"]

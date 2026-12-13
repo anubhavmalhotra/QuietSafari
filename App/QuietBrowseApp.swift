@@ -45,7 +45,7 @@ final class DashboardModel: ObservableObject {
         await readStates()
         busy = false
         if let current, let manager, current.build != manager.store.build {
-            await apply(.reset, sites: current.sites)
+            await apply(.upgrade, sites: current.sites)
         } else if UserDefaults.standard.bool(forKey: "dailyDomainChecks"),
                   Date().timeIntervalSince(lastCheck ?? .distantPast) >= 86_400,
                   Date().timeIntervalSince(UserDefaults.standard.object(forKey: "attempt") as? Date ?? .distantPast) >= 3600 {
@@ -87,8 +87,9 @@ final class DashboardModel: ObservableObject {
         } catch { message = error.localizedDescription }
     }
 
-    func apply(_ mode: FilterMode, sites: SiteRules? = nil) async {
-        guard !busy, let manager else { return }
+    @discardableResult
+    func apply(_ mode: FilterMode, sites: SiteRules? = nil) async -> Bool {
+        guard !busy, let manager else { return false }
         busy = true
         defer { current = manager.store.active; busy = false }
         message = mode == .refresh ? "Checking EasyList and EasyPrivacy…" : "Preparing filters…"
@@ -101,13 +102,17 @@ final class DashboardModel: ObservableObject {
                 lastCheck = Date()
                 UserDefaults.standard.set(lastCheck, forKey: "lastCheck")
             }
-            if mode == .reset {
-                UserDefaults.standard.set(false, forKey: "dailyDomainChecks")
+            if mode == .reset || mode == .upgrade {
+                if mode == .reset { UserDefaults.standard.set(false, forKey: "dailyDomainChecks") }
                 UserDefaults.standard.removeObject(forKey: "lastCheck")
                 lastCheck = nil
             }
             message = mode == .reset ? "Bundled filters restored. Site preferences kept. Daily checks off." : "Filters saved. Refresh open tabs to apply."
-        } catch { message = error.localizedDescription }
+            return true
+        } catch {
+            message = error.localizedDescription
+            return false
+        }
     }
 }
 
@@ -240,12 +245,17 @@ struct SiteEditor: View {
                 Button("Apply") {
                     do {
                         let sites = try SiteRules.parse(paused: draft.paused, hidden: draft.hidden)
-                        Task { await model.apply(.settings, sites: sites) }
-                        dismiss()
+                        draft.error = nil
+                        Task {
+                            if await model.apply(.settings, sites: sites) { dismiss() }
+                            else { draft.error = model.message ?? "Could not save. Try again." }
+                        }
                     } catch { draft.error = error.localizedDescription }
                 }.keyboardShortcut(.defaultAction).disabled(model.busy)
             }
         }.padding(24).frame(width: 520)
+        .disabled(model.busy)
+        .interactiveDismissDisabled(model.busy)
         .onAppear { draft.paused = model.sites.paused.joined(separator: "\n"); draft.hidden = model.sites.hidden.joined(separator: "\n") }
     }
 }

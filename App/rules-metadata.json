@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-13T08:51:29.917133+00:00",
+  "generated_at": "2026-12-13T09:12:36.148378+00:00",
   "categories": {
     "ads": {
-      "seed_accepted_lines": 227,
+      "seed_accepted_lines": 231,
       "upstream_skipped_lines": 19433,
       "upstream_skipped_cosmetic_exception": 339,
       "upstream_accepted_lines": 63609,
@@ -179,10 +179,10 @@
         "stripe.network",
         "stripecdn.com"
       ],
-      "rules": 63845,
+      "rules": 63849,
       "block": 55757,
       "ignore-previous-rules": 547,
-      "css-display-none": 7541,
+      "css-display-none": 7545,
       "version": 202612130802,
       "source": {
         "name": "easylist",

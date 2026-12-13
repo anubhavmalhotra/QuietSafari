@@ -12,6 +12,8 @@ import Foundation
         let metadata = try JSONDecoder().decode(RuleMetadata.self, from: Data(contentsOf: base.appendingPathComponent("App/rules-metadata.json")))
         let site = try SiteRules.parse(paused: "Example.org\nexample.org", hidden: "news.example##.ad-card\nnews.example###ad")
         precondition(site.paused == ["example.org"] && site.hidden.count == 2)
+        let mixed = try SiteRules.parse(paused: "", hidden: "News.Example##.AdCard")
+        precondition(mixed.hidden == ["news.example##.AdCard"])
         for paused in ["*","bad..example", "https://site.example", "foo.", "abc", "user@domain.com"] {
             mustReject { _ = try SiteRules.parse(paused: paused, hidden: "") }
         }
@@ -73,13 +75,19 @@ import Foundation
             }
             fatalError("Failed activation did not throw")
         } catch { precondition(attempts == 2 && store.active?.id == first.id) }
+        precondition(!FileManager.default.fileExists(atPath: store.folder(second.id).path))
         let ads = store.verifiedRules(for: "ads")!
         try Data("bad".utf8).write(to: ads, options: .atomic)
         precondition(store.verifiedRules(for: "ads") == nil)
         let restored = try await manager.prepare(sites: site, mode: .reset)
         try await manager.activate(restored) {}
         precondition(store.active?.sites == site && store.verifiedRules(for: "ads") != nil)
-        precondition(RuleStore(root: root,build:"next").verifiedRules(for: "ads") == nil)
+        let next = RuleStore(root: root,build:"next")
+        precondition(next.verifiedRules(for: "ads") == nil)
+        let upgraded = FilterManager(store: next, metadata: metadata, bundles: bundles)
+        let migrated = try await upgraded.prepare(sites: next.active!.sites, mode: .upgrade)
+        try await upgraded.activate(migrated) {}
+        precondition(next.active?.sites == site && next.verifiedRules(for: "ads") != nil)
         print("PASS · WebKit, refresh, preferences, rollback, corruption, restore and upgrade")
     }
 }

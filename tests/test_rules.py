@@ -123,6 +123,26 @@ class RuleTests(unittest.TestCase):
                          '#strm li:has(> div > [id^="taboola-stream-fp-"])'} <= css)
         self.assertNotIn('#strm', css)
 
+    def test_yahoo_rewritten_ad_ids(self):
+        feed = 'ul.cls-stream-list > li:not(.cls-card-story)'
+        targeted = {feed + ':has(.tbl-trecs-container)',
+                    feed + ':has([aria-label="Image for Taboola Advertising Unit"])'}
+        def enabled(host):
+            url = 'https://' + host + '/'
+            return {a.get('selector') for a in actions(self.ads, url, url, 'document', False)}
+        applicable = enabled('www.yahoo.com')
+        self.assertTrue(targeted <= applicable)
+        self.assertTrue(targeted.isdisjoint(enabled('notyahoo.com')))
+        self.assertTrue({'ul.cls-stream-list','li.cls-card-story',feed,'.cls-content-grid'}.isdisjoint(applicable))
+        for group in (self.ads,self.privacy):
+            self.assertFalse(blocked(group, 'https://5.yahoo-homepage.html-load.com/player/www.yahoo.com/659/122/43/j/',
+                                     'https://www.yahoo.com/', resource='document'))
+
+    def test_click_navigation(self):
+        for url in ['https://www.google.com/aclk?x=1','https://www.bing.com/aclick?x=1']:
+            self.assertTrue(blocked(self.ads, url, resource='ping'))
+            self.assertFalse(blocked(self.ads, url, resource='document', third=False))
+
     def test_cosmetic_exceptions_keep_scope(self):
         r,_=u.compile_lists('##.ad-card',custom='shop.example.org#@#.ad-card')
         self.assertFalse(actions(r,'https://shop.example.org/','https://shop.example.org/'))

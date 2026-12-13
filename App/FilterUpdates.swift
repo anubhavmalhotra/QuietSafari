@@ -40,7 +40,10 @@ extension SiteRules {
             input.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         }
         let hosts = Set(lines(paused).map { $0.lowercased() })
-        let selectors = Set(lines(hidden))
+        let selectors = Set(lines(hidden).map { item -> String in
+            guard let split = item.range(of: "##") else { return item }
+            return item[..<split.lowerBound].lowercased() + String(item[split.lowerBound...])
+        })
         guard hosts.count <= 250, selectors.count <= 250,
               hosts.allSatisfy(validHost) else {
             throw UpdateError("Enter up to 250 domains, one per line, without https:// or paths.")
@@ -157,7 +160,7 @@ final class FeedDownload: NSObject, URLSessionTaskDelegate {
     }
 }
 
-enum FilterMode { case settings, refresh, reset }
+enum FilterMode { case settings, refresh, reset, upgrade }
 
 struct FilterManager: Sendable {
     let store: RuleStore
@@ -256,6 +259,7 @@ struct FilterManager: Sendable {
         do { try await reload() }
         catch {
             try store.select(old)
+            defer { try? FileManager.default.removeItem(at: directory) }
             do { try await reload() }
             catch { throw UpdateError("Previous settings restored on disk. Click Reload to retry Safari.") }
             throw UpdateError("Safari did not accept the update. Previous filters restored.")
