@@ -29,7 +29,7 @@ def configs(name,settings):
     return add(name+'ConfigList','XCConfigurationList',buildConfigurations=refs,defaultConfigurationIsVisible=0,defaultConfigurationName='Release')
 def group(name,children,display=None):
     return add(name,'PBXGroup',children=children,sourceTree='<group>',**({'name':display} if display else {}))
-common={'SDKROOT':'macosx','MACOSX_DEPLOYMENT_TARGET':'13.0','SWIFT_VERSION':'5.0','CLANG_ENABLE_MODULES':'YES','ENABLE_USER_SCRIPT_SANDBOXING':'YES','MARKETING_VERSION':'1.0','CURRENT_PROJECT_VERSION':'14','QUIET_BASE_ID':'dev.tryzeus.quietsafari','QUIET_RULE_GROUP':'$(DEVELOPMENT_TEAM).$(QUIET_BASE_ID).rules','CODE_SIGN_STYLE':'Automatic','ENABLE_HARDENED_RUNTIME':'YES'}
+common={'SDKROOT':'macosx','MACOSX_DEPLOYMENT_TARGET':'13.0','SWIFT_VERSION':'5.0','CLANG_ENABLE_MODULES':'YES','ENABLE_USER_SCRIPT_SANDBOXING':'YES','MARKETING_VERSION':'1.0','CURRENT_PROJECT_VERSION':'15','QUIET_BASE_ID':'dev.tryzeus.quietsafari','QUIET_RULE_GROUP':'$(DEVELOPMENT_TEAM).$(QUIET_BASE_ID).rules','CODE_SIGN_STYLE':'Automatic','ENABLE_HARDENED_RUNTIME':'YES'}
 project_config=configs('Project',common)
 app_swift=file('AppSwift','App/QuietBrowseApp.swift','sourcecode.swift')
 dashboard=file('Dashboard','App/Dashboard.swift','sourcecode.swift')
@@ -49,18 +49,26 @@ app_prod=product('AppProduct','QuietBrowse.app','wrapper.application')
 app_group=group('AppGroup',[app_swift,dashboard,updates,app_assets,metadata,notices,app_privacy,app_info,app_ent],'App')
 shared_group=group('SharedGroup',[handler,store,ext_privacy,ext_ent,appkit],'Shared')
 ext_groups=[shared_group]; products=[app_prod]; targets=[]; embed=[]; dependencies=[]
-for title,slug in [('Ads','ads'),('Privacy','privacy')]:
+# Preserve Safari's existing .ads approval. The single plug-in serves both categories.
+for title,slug in [('Ads','ads')]:
     name='QuietBrowse'+title
     prod=product(title+'Product',name+'.appex','wrapper.app-extension'); products.append(prod)
     plist=file(title+'Info','Extensions/'+title+'/Info.plist','text.plist.xml')
     rules=file(title+'Rules','Extensions/'+title+'/blockerList.json','text.json')
     ext_groups.append(group(title+'Group',[plist,rules],title))
+    privacy_rules=file('PrivacyRules','Extensions/Privacy/blockerList.json','text.json')
+    ext_groups.append(group('PrivacyGroup',[privacy_rules],'Privacy'))
     sources=phase(title+'Sources','PBXSourcesBuildPhase',[bfile(title+'HandlerBuild',handler),bfile(title+'StoreBuild',store)])
-    resources=phase(title+'Resources','PBXResourcesBuildPhase',[bfile(title+'RulesBuild',rules),bfile(title+'PrivacyBuild',ext_privacy)])
+    resources=phase(title+'Resources','PBXResourcesBuildPhase',[bfile(title+'PrivacyBuild',ext_privacy)])
+    combine=add('MergeFilters','PBXShellScriptBuildPhase',buildActionMask=2147483647,files=[],name='Assemble Safari rules',
+        inputPaths=['$(SRCROOT)/tools/combine_rules.sh','$(SRCROOT)/Extensions/Ads/blockerList.json','$(SRCROOT)/Extensions/Privacy/blockerList.json'],
+        outputPaths=['$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/blockerList.json'],
+        runOnlyForDeploymentPostprocessing=0,shellPath='/bin/bash',
+        shellScript='/bin/bash "$SCRIPT_INPUT_FILE_0" "$SCRIPT_INPUT_FILE_1" "$SCRIPT_INPUT_FILE_2" "$SCRIPT_OUTPUT_FILE_0"')
     # Safari's macOS extension bootstrap needs the AppKit PlugInKit subsystem.
     frameworks=phase(title+'Frameworks','PBXFrameworksBuildPhase',[bfile(title+'AppKitBuild',appkit)])
     cfg=configs(title,{'PRODUCT_NAME':name,'PRODUCT_BUNDLE_IDENTIFIER':'$(QUIET_BASE_ID).'+slug,'INFOPLIST_FILE':'Extensions/'+title+'/Info.plist','GENERATE_INFOPLIST_FILE':'NO','CODE_SIGN_ENTITLEMENTS':'Extensions/Shared/ContentBlocker.entitlements','SKIP_INSTALL':'YES','APPLICATION_EXTENSION_API_ONLY':'YES','LD_RUNPATH_SEARCH_PATHS':['$(inherited)','@executable_path/../Frameworks','@executable_path/../../../../Frameworks']})
-    target=add(title+'Target','PBXNativeTarget',buildConfigurationList=cfg,buildPhases=[sources,frameworks,resources],buildRules=[],dependencies=[],name=name,productName=name,productReference=prod,productType='com.apple.product-type.app-extension'); targets.append(target)
+    target=add(title+'Target','PBXNativeTarget',buildConfigurationList=cfg,buildPhases=[sources,frameworks,resources,combine],buildRules=[],dependencies=[],name=name,productName=name,productReference=prod,productType='com.apple.product-type.app-extension'); targets.append(target)
     proxy=add(title+'Proxy','PBXContainerItemProxy',containerPortal=ref('Project'),proxyType=1,remoteGlobalIDString=target,remoteInfo=name)
     dependencies.append(add(title+'Dependency','PBXTargetDependency',target=target,targetProxy=proxy))
     embed.append(bfile(title+'Embed',prod,{'ATTRIBUTES':['RemoveHeadersOnCopy','CodeSignOnCopy']}))

@@ -7,7 +7,8 @@ scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
 export CLANG_MODULE_CACHE_PATH="${CLANG_MODULE_CACHE_PATH:-$scratch/cache}"
 python3 -B -m unittest discover -s tests -v
-xcrun swift tools/validate.swift Extensions/Ads/blockerList.json Extensions/Privacy/blockerList.json
+/bin/bash tools/combine_rules.sh Extensions/Ads/blockerList.json Extensions/Privacy/blockerList.json "$scratch/combined.json"
+xcrun swift tools/validate.swift "$scratch/combined.json"
 xcrun swiftc -O -module-cache-path "$CLANG_MODULE_CACHE_PATH" \
     Extensions/Shared/RuleStore.swift App/FilterUpdates.swift tests/WebKitTests.swift -o "$scratch/browser"
 "$scratch/browser"

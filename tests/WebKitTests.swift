@@ -42,16 +42,18 @@ struct BrowserTests {
         config.setURLSchemeHandler(FixtureResources(), forURLScheme: "qbtest")
         let sites = try SiteRules.parse(paused: "paused.example", hidden: "publisher.example##.local-ad",
                                         adsPaused: "allow-ads.example", privacyPaused: "allow-trackers.example")
-        for slug in ["Ads", "Privacy"] {
+        func category(_ slug: String) throws -> Data {
             let path = "Extensions/\(slug)/blockerList.json"
-            let data = try Data(contentsOf: URL(fileURLWithPath: path))
-            var entries = try JSONSerialization.jsonObject(with: data) as! [[String: Any]]
-            entries += sites.overlay(ads: slug == "Ads")
-            let json = String(decoding: try JSONSerialization.data(withJSONObject: entries, options: .withoutEscapingSlashes), as: UTF8.self)
-            let source = json.replacingOccurrences(of: "^https?://", with: "^qbtest://")
-            let rules = try await store.compileContentRuleList(forIdentifier: slug, encodedContentRuleList: source)
-            config.userContentController.add(rules!)
+            var data = try Data(contentsOf: URL(fileURLWithPath: path))
+            let overlay = try JSONSerialization.data(withJSONObject: sites.overlay(ads: slug == "Ads"))
+            data[data.count - 1] = 44
+            data.append(overlay.dropFirst())
+            return data
         }
+        let dataToCompile = try FilterManager.combined(ads: category("Ads"), privacy: category("Privacy"), sites: sites)
+        let source = String(decoding: dataToCompile, as: UTF8.self).replacingOccurrences(of: "^https?://", with: "^qbtest://")
+        let rules = try await store.compileContentRuleList(forIdentifier: "combined", encodedContentRuleList: source)
+        config.userContentController.add(rules!)
         let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 900, height: 700), configuration: config)
         func check(_ host: String, _ markup: String, hidden: [String], loaded: [String] = [],
                    paired: Bool = false) async throws {

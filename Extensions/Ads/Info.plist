@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>QuietBrowse Ads</string>
+	<string>QuietBrowse</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -21,7 +21,7 @@
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSHumanReadableDescription</key>
-	<string>Blocks common ads and hides selected sponsored placements in Safari.</string>
+	<string>Blocks ads and trackers and limits third-party cookies locally in Safari.</string>
 	<key>QuietRulesGroup</key>
 	<string>$(QUIET_RULE_GROUP)</string>
 	<key>NSExtension</key>

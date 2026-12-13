@@ -412,6 +412,7 @@ def main():
         # The app splices validated domains at this byte boundary without
         # deserializing the immutable, signed bundle into 100k dictionaries.
         encoded = json.dumps(rules, separators=(',',':'), ensure_ascii=True).encode()
+        stats['bytes'] = len(encoded)
         stats['rules_sha256'] = hashlib.sha256(encoded).hexdigest()
         if stats.get('rotating'):
             prefix = json.dumps(rules[:stats['rotating']], separators=(',',':'), ensure_ascii=True).encode()[:-1]
@@ -420,13 +421,16 @@ def main():
         outputs[ROOT/'Extensions'/category.capitalize()/'blockerList.json'] = encoded
     if metadata['mode']=='upstream' and not all('version' in c for c in metadata['categories'].values()):
         raise ValueError('Incomplete cache. Supply both lists or use --seed-only.')
-    # Compile BOTH candidate lists before replacing either existing ruleset.
+    if sum(category['rules'] for category in metadata['categories'].values()) > CAP:
+        raise ValueError('Combined Safari rule limit reached')
+    ads, privacy = outputs.values()
+    combined = ads[:-1] + b',' + privacy[1:]
+    metadata['combined_sha256'] = hashlib.sha256(combined).hexdigest()
     if sys.platform == 'darwin' and not args.skip_webkit_validation:
         with tempfile.TemporaryDirectory() as d:
-            candidates=[]
-            for path, data in outputs.items():
-                candidate = Path(d)/(path.parent.name+'.json'); candidate.write_bytes(data); candidates.append(str(candidate))
-            subprocess.run(['xcrun','swift',str(ROOT/'tools/validate.swift'),*candidates], check=True, timeout=300)
+            candidate = Path(d)/'combined.json'
+            candidate.write_bytes(combined)
+            subprocess.run(['xcrun','swift',str(ROOT/'tools/validate.swift'),str(candidate)], check=True, timeout=300)
         metadata['webkit_validated'] = True
     else: metadata['webkit_validated'] = False
     for path, data in {**cache, **outputs, ROOT/'App/rules-metadata.json': json.dumps(metadata, indent=2).encode()}.items(): write_atomic(path, data)

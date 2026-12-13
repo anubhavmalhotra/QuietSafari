@@ -2,7 +2,7 @@ import Foundation
 import CryptoKit
 
 // The container holds rules and user-entered preferences only. One pointer selects
-// a complete immutable generation for both extensions. Never log a site's name.
+// a complete immutable generation for the extension. Never log a site's name.
 struct SiteRules: Codable, Equatable, Sendable {
     var paused = [String]()
     var hidden = [String]()
@@ -70,7 +70,7 @@ struct RuleStore: Sendable {
     // Check the same generation for both lists, including when one file
     // was damaged. Never serve a mixed pair of custom and bundled filters.
     func intact(_ snapshot: RuleSnapshot) -> Bool {
-        return ["ads", "privacy"].allSatisfy { slug in
+        return ["ads", "privacy", "combined"].allSatisfy { slug in
             let file = folder(snapshot.id).appendingPathComponent(slug + ".json")
             guard let list = snapshot.lists[slug],
                   let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return false }
@@ -79,7 +79,7 @@ struct RuleStore: Sendable {
     }
 
     func verifiedRules(for slug: String) -> URL? {
-        guard ["ads", "privacy"].contains(slug), let current = active,
+        guard ["ads", "privacy", "combined"].contains(slug), let current = active,
               current.build == build, intact(current) else { return nil }
         return folder(current.id).appendingPathComponent(slug + ".json")
     }

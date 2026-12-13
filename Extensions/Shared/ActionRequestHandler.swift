@@ -4,8 +4,7 @@ import AppKit
 /// events are requested, logged, or sent anywhere by this extension.
 final class ActionRequestHandler: NSObject, NSExtensionRequestHandling {
     func beginRequest(with context: NSExtensionContext) {
-        let slug = Bundle.main.bundleIdentifier?.components(separatedBy: ".").last ?? ""
-        guard let url = RuleStore.shared()?.verifiedRules(for: slug) ??
+        guard let url = RuleStore.shared()?.verifiedRules(for: "combined") ??
                 Bundle.main.url(forResource: "blockerList", withExtension: "json"),
               let provider = NSItemProvider(contentsOf: url) else {
             context.cancelRequest(withError: CocoaError(.fileNoSuchFile))

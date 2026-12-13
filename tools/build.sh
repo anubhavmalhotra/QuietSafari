@@ -28,11 +28,12 @@ for bundle in "$app" "$app"/Contents/PlugIns/*.appex; do
 done
 group=$(plutil -extract QuietRulesGroup raw "$app/Contents/Info.plist")
 test -n "$group"
-for category in Ads Privacy; do
-    plugin="$app/Contents/PlugIns/QuietBrowse$category.appex"
-    test "$group" = "$(plutil -extract QuietRulesGroup raw "$plugin/Contents/Info.plist")"
-    cmp "Extensions/$category/blockerList.json" "$plugin/Contents/Resources/blockerList.json"
-done
+plugins=("$app"/Contents/PlugIns/*.appex)
+test "${#plugins[@]}" = 1
+plugin="${plugins[0]}"
+test "$group" = "$(plutil -extract QuietRulesGroup raw "$plugin/Contents/Info.plist")"
+/bin/bash tools/combine_rules.sh Extensions/Ads/blockerList.json Extensions/Privacy/blockerList.json "$scratch/expected.json"
+cmp "$scratch/expected.json" "$plugin/Contents/Resources/blockerList.json"
 build=$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")
 version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
 archive="QuietBrowse-$version-$build.zip"

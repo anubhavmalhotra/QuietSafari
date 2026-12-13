@@ -8,6 +8,7 @@ struct RuleMetadata: Decodable, Sendable {
             let sha256: String?
         }
         let rules: Int
+        let bytes: Int?
         let source: Source
         let version: Int?
         let rotating: Int?
@@ -16,6 +17,7 @@ struct RuleMetadata: Decodable, Sendable {
         let protected: [String]?
         let fixed_hosts: [String]?
     }
+    let combined_sha256: String?
     let webkit_validated: Bool
     let categories: [String: Category]
 
@@ -213,13 +215,92 @@ struct FilterManager: Sendable {
     static func live() -> Self? {
         guard let store = RuleStore.shared(), let metadata = RuleMetadata.load(),
               let folder = Bundle.main.builtInPlugInsURL else { return nil }
-        var urls = [String: URL]()
-        for slug in ["ads","privacy"] {
-            let ext = folder.appendingPathComponent("QuietBrowse\(slug.capitalized).appex")
-            guard let rules = Bundle(url: ext)?.url(forResource: "blockerList", withExtension: "json") else { return nil }
-            urls[slug] = rules
+        let ext = folder.appendingPathComponent("QuietBrowseAds.appex")
+        guard let rules = Bundle(url: ext)?.url(forResource: "blockerList", withExtension: "json") else { return nil }
+        return Self(store: store, metadata: metadata, bundles: ["combined": rules])
+    }
+
+    // A Safari ignore-previous-rules action clears every earlier rule in
+    // this extension. Put the Ads pause between categories, then explicitly
+    // exclude Privacy-only pauses from the second category. Full pauses go last.
+    static func combined(ads: Data, privacy: Data, sites: SiteRules) throws -> Data {
+        guard ads.first == 91, ads.last == 93, privacy.first == 91, privacy.last == 93 else {
+            throw UpdateError("Incomplete Safari filters.")
         }
-        return Self(store: store, metadata: metadata, bundles: urls)
+        var result = Data(capacity: ads.count + privacy.count + 1024)
+        result.append(ads.dropLast())
+        result.append(44)
+        if sites.privacyPaused.isEmpty {
+            result.append(privacy.dropFirst())
+            return result
+        }
+        // Use the already compiled privacy prefix first when no Ads pause
+        // would clear it. This avoids expanding thousands of network rules.
+        if sites.adsPaused.isEmpty {
+            result.removeAll(keepingCapacity: true)
+            result.append(privacy.dropLast())
+            result.append(44)
+            result.append(ads.dropFirst())
+            return result
+        }
+        // Only mixed category pauses require editing native triggers.
+        // Remove the privacy pause overlay before applying domain exclusions.
+        guard var rules = try JSONSerialization.jsonObject(with: privacy) as? [[String: Any]],
+              let last = rules.last?["action"] as? [String: String],
+              last["type"] == "ignore-previous-rules" else {
+            throw UpdateError("Missing privacy pause rule.")
+        }
+        rules.removeLast()
+        let excluded = sites.privacyPaused.map { "*" + $0 }
+        let bytes = excluded.reduce(0) { $0 + $1.utf8.count + 3 }
+        guard rules.count * bytes < 32 * 1024 * 1024 else {
+            throw UpdateError("Too many separate privacy pauses. Use Pause both for shared exclusions.")
+        }
+        var scoped = [[String: Any]]()
+        for var rule in rules {
+            guard var trigger = rule["trigger"] as? [String: Any] else { throw UpdateError("Invalid trigger.") }
+            if let domains = trigger["if-domain"] as? [String] {
+                let kept = domains.filter { pattern in
+                    let domain = String(pattern.dropFirst())
+                    return !sites.privacyPaused.contains { domain == $0 || domain.hasSuffix("." + $0) }
+                }
+                if kept.isEmpty { continue }
+                // Never silently switch off protection on sibling domains.
+                for pattern in kept where sites.privacyPaused.contains(where: { $0.hasSuffix("." + pattern.dropFirst()) }) {
+                    throw UpdateError("This privacy pause overlaps a parent-domain rule. Use Pause both for the subdomain.")
+                }
+                trigger["if-domain"] = kept
+            } else {
+                trigger["unless-domain"] = (trigger["unless-domain"] as? [String] ?? []) + excluded
+            }
+            rule["trigger"] = trigger
+            scoped.append(rule)
+        }
+        if !sites.paused.isEmpty {
+            scoped += SiteRules(paused: sites.paused).overlay(ads: false)
+        }
+        result.append(try encode(scoped).dropFirst())
+        return result
+    }
+
+    private func bundledData(_ slug: String) throws -> Data {
+        if let file = bundles[slug] { return try Data(contentsOf: file, options: .mappedIfSafe) }
+        guard let file = bundles["combined"], let length = metadata.categories["ads"]?.bytes else {
+            throw UpdateError("Bundled rules are unavailable.")
+        }
+        let bytes = try Data(contentsOf: file, options: .mappedIfSafe)
+        let split = length - 1
+        guard split > 1, split < bytes.count - 1, bytes[split] == 44 else {
+            throw UpdateError("Invalid filter boundary.")
+        }
+        if slug == "ads" {
+            var ads = Data(bytes.prefix(split))
+            ads.append(93)
+            return ads
+        }
+        var privacy = Data([91])
+        privacy.append(bytes.suffix(from: length))
+        return privacy
     }
 
     func importLists(sites: SiteRules, files: [URL]) async throws -> RuleSnapshot? {
@@ -263,7 +344,7 @@ struct FilterManager: Sendable {
         let checked = try sites.validated()
         for slug in ["ads", "privacy"] {
             try Task.checkCancellation()
-            guard let url = bundles[slug], let category = metadata.categories[slug] else {
+            guard let category = metadata.categories[slug] else {
                 throw UpdateError("Bundled rules are unavailable.")
             }
             var data: Data
@@ -287,7 +368,7 @@ struct FilterManager: Sendable {
                 version = old.version
                 baseCount = count
             } else {
-                let bundled = try Data(contentsOf: url, options: .mappedIfSafe)
+                let bundled = try bundledData(slug)
                 guard bundled.first == 91, bundled.last == 93, RuleStore.digest(bundled) == category.rules_sha256 else {
                     throw UpdateError("Bundled filter verification failed.")
                 }
@@ -319,6 +400,15 @@ struct FilterManager: Sendable {
             lists[slug] = .init(count: count, version: version, digest: overlay.isEmpty ? baseDigest : RuleStore.digest(data),
                                 baseDigest: baseDigest, baseEnd: baseEnd, baseCount: baseCount)
         }
+        let total = lists.values.reduce(0) { $0 + $1.count }
+        guard total <= 145_000 else { throw UpdateError("Combined Safari filter limit reached.") }
+        let output = try Self.combined(
+            ads: Data(contentsOf: target.appendingPathComponent("ads.json"), options: .mappedIfSafe),
+            privacy: Data(contentsOf: target.appendingPathComponent("privacy.json"), options: .mappedIfSafe),
+            sites: checked)
+        try output.write(to: target.appendingPathComponent("combined.json"))
+        lists["combined"] = .init(count: total, version: 0, digest: RuleStore.digest(output),
+                                   baseDigest: nil, baseEnd: nil, baseCount: nil)
         complete = true
         return RuleSnapshot(id: id, build: store.build, sites: checked, lists: lists)
     }
@@ -333,7 +423,7 @@ struct FilterManager: Sendable {
 
     func changedLists(for candidate: RuleSnapshot) -> Set<String> {
         let previous = store.active
-        return Set(candidate.lists.keys.filter { slug in
+        return Set(["ads", "privacy"].filter { slug in
             let digest = previous?.lists[slug]?.digest ?? metadata.categories[slug]?.rules_sha256
             return candidate.lists[slug]?.digest != digest
         })
@@ -346,28 +436,24 @@ struct FilterManager: Sendable {
         defer { try? FileManager.default.removeItem(at: cache) }
         guard let compiler = WKContentRuleListStore(url: cache) else { throw UpdateError("WebKit validation unavailable.") }
         let old = store.active
-        for slug in ["ads", "privacy"] {
-            let json: String
-            let hash = candidate.lists[slug]?.baseDigest
-            let bundled = metadata.webkit_validated && hash == metadata.categories[slug]?.rules_sha256
-            let installed = old?.build == store.build && hash == old?.lists[slug]?.baseDigest
-            if hash != nil && (bundled || installed) {
-                // Only the locally generated suffix is new. The unchanged
-                // base has passed WebKit and the exact bytes are hash-checked.
-                let overlay = candidate.sites.overlay(ads: slug == "ads")
-                if overlay.isEmpty { continue }
-                json = String(decoding: try Self.encode(overlay), as: UTF8.self)
-            } else {
-                let file = store.folder(candidate.id).appendingPathComponent(slug + ".json")
-                json = try String(contentsOf: file, encoding: .utf8)
-            }
-            try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
-                compiler.compileContentRuleList(forIdentifier: slug, encodedContentRuleList: json) { result, error in
-                    if let error { c.resume(throwing: error) }
-                    else if result == nil { c.resume(throwing: UpdateError("WebKit rejected a list.")) }
-                    else { c.resume() }
-                }
-            }
+        let known = ["ads","privacy"].allSatisfy { slug in
+            guard let hash = candidate.lists[slug]?.baseDigest else { return false }
+            return (metadata.webkit_validated && hash == metadata.categories[slug]?.rules_sha256)
+                || (old?.build == store.build && hash == old?.lists[slug]?.baseDigest)
+        }
+        // A new feed, changed ordering or rewritten triggers need a full
+        // preflight. For a trusted base, only validate the new local suffix.
+        let json: String
+        if known && candidate.sites.privacyPaused.isEmpty && old?.sites.privacyPaused.isEmpty != false {
+            let overlay = candidate.sites.overlay(ads: true) + candidate.sites.overlay(ads: false)
+            if overlay.isEmpty { return }
+            json = String(decoding: try Self.encode(overlay), as: UTF8.self)
+        } else {
+            let file = store.folder(candidate.id).appendingPathComponent("combined.json")
+            json = try String(contentsOf: file, encoding: .utf8)
+        }
+        guard try await compiler.compileContentRuleList(forIdentifier: "combined", encodedContentRuleList: json) != nil else {
+            throw UpdateError("WebKit rejected the combined list.")
         }
     }
 

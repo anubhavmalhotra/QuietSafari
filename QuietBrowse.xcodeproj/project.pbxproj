@@ -14,7 +14,7 @@
 				"CLANG_ENABLE_MODULES" = "YES";
 				"ENABLE_USER_SCRIPT_SANDBOXING" = "YES";
 				"MARKETING_VERSION" = "1.0";
-				"CURRENT_PROJECT_VERSION" = "14";
+				"CURRENT_PROJECT_VERSION" = "15";
 				"QUIET_BASE_ID" = "dev.tryzeus.quietsafari";
 				"QUIET_RULE_GROUP" = "$(DEVELOPMENT_TEAM).$(QUIET_BASE_ID).rules";
 				"CODE_SIGN_STYLE" = "Automatic";
@@ -34,7 +34,7 @@
 				"CLANG_ENABLE_MODULES" = "YES";
 				"ENABLE_USER_SCRIPT_SANDBOXING" = "YES";
 				"MARKETING_VERSION" = "1.0";
-				"CURRENT_PROJECT_VERSION" = "14";
+				"CURRENT_PROJECT_VERSION" = "15";
 				"QUIET_BASE_ID" = "dev.tryzeus.quietsafari";
 				"QUIET_RULE_GROUP" = "$(DEVELOPMENT_TEAM).$(QUIET_BASE_ID).rules";
 				"CODE_SIGN_STYLE" = "Automatic";
@@ -200,6 +200,20 @@
 			"sourceTree" = "<group>";
 			"name" = "Ads";
 		};
+		"8C8DCDC597A6836F2E61EDAC" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "text.json";
+			"path" = "Extensions/Privacy/blockerList.json";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"069F396F3D02782B53737902" = {
+			"isa" = "PBXGroup";
+			"children" = (
+				8C8DCDC597A6836F2E61EDAC,
+			);
+			"sourceTree" = "<group>";
+			"name" = "Privacy";
+		};
 		"54174777FF0A908F0B8F488D" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = BE0212BF3331308797317106;
@@ -217,10 +231,6 @@
 			);
 			"runOnlyForDeploymentPostprocessing" = 0;
 		};
-		"36E51B773872C333715496F4" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = F849730BA195810CD9EB1324;
-		};
 		"151B03308AD9D28A15CE9144" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = E85E0FAFFB43390C5B4AFF5F;
@@ -229,10 +239,27 @@
 			"isa" = "PBXResourcesBuildPhase";
 			"buildActionMask" = 2147483647;
 			"files" = (
-				36E51B773872C333715496F4,
 				151B03308AD9D28A15CE9144,
 			);
 			"runOnlyForDeploymentPostprocessing" = 0;
+		};
+		"B6AC7BFA6C6771578FC75148" = {
+			"isa" = "PBXShellScriptBuildPhase";
+			"buildActionMask" = 2147483647;
+			"files" = (
+			);
+			"name" = "Assemble Safari rules";
+			"inputPaths" = (
+				"$(SRCROOT)/tools/combine_rules.sh",
+				"$(SRCROOT)/Extensions/Ads/blockerList.json",
+				"$(SRCROOT)/Extensions/Privacy/blockerList.json",
+			);
+			"outputPaths" = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/blockerList.json",
+			);
+			"runOnlyForDeploymentPostprocessing" = 0;
+			"shellPath" = "/bin/bash";
+			"shellScript" = "/bin/bash \"$SCRIPT_INPUT_FILE_0\" \"$SCRIPT_INPUT_FILE_1\" \"$SCRIPT_INPUT_FILE_2\" \"$SCRIPT_OUTPUT_FILE_0\"";
 		};
 		"ECAFBB2890B74E3AD7C29337" = {
 			"isa" = "PBXBuildFile";
@@ -303,6 +330,7 @@
 				02A7E14BD25ABF848B1E805A,
 				D038048D2230B673F5AD6E3B,
 				3456443EF3D01097DAB49DA8,
+				B6AC7BFA6C6771578FC75148,
 			);
 			"buildRules" = (
 			);
@@ -328,169 +356,6 @@
 		"44732118AC4E0C059BC4565B" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = FD48B1032C471EA811AC8E15;
-			"settings" = {
-				"ATTRIBUTES" = (
-					"RemoveHeadersOnCopy",
-					"CodeSignOnCopy",
-				);
-			};
-		};
-		"DB23BBD3FECE1B7D8D910C78" = {
-			"isa" = "PBXFileReference";
-			"explicitFileType" = "wrapper.app-extension";
-			"includeInIndex" = 0;
-			"path" = "QuietBrowsePrivacy.appex";
-			"sourceTree" = "BUILT_PRODUCTS_DIR";
-		};
-		"3D40B7F4A11EB1BADE534508" = {
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "text.plist.xml";
-			"path" = "Extensions/Privacy/Info.plist";
-			"sourceTree" = "SOURCE_ROOT";
-		};
-		"8C8DCDC597A6836F2E61EDAC" = {
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "text.json";
-			"path" = "Extensions/Privacy/blockerList.json";
-			"sourceTree" = "SOURCE_ROOT";
-		};
-		"069F396F3D02782B53737902" = {
-			"isa" = "PBXGroup";
-			"children" = (
-				3D40B7F4A11EB1BADE534508,
-				8C8DCDC597A6836F2E61EDAC,
-			);
-			"sourceTree" = "<group>";
-			"name" = "Privacy";
-		};
-		"F706F7DE1E06D9299E93F12A" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = BE0212BF3331308797317106;
-		};
-		"8CEFC715A78E1D1BE040B22D" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = AE92B1715E318943182B8273;
-		};
-		"057A1F4159A74A2A6B539A06" = {
-			"isa" = "PBXSourcesBuildPhase";
-			"buildActionMask" = 2147483647;
-			"files" = (
-				F706F7DE1E06D9299E93F12A,
-				8CEFC715A78E1D1BE040B22D,
-			);
-			"runOnlyForDeploymentPostprocessing" = 0;
-		};
-		"F69179D94EDD5868050CF543" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = 8C8DCDC597A6836F2E61EDAC;
-		};
-		"646EB851D0A466A8D4321F17" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = E85E0FAFFB43390C5B4AFF5F;
-		};
-		"17C1C325C424FEC4AEF8B95D" = {
-			"isa" = "PBXResourcesBuildPhase";
-			"buildActionMask" = 2147483647;
-			"files" = (
-				F69179D94EDD5868050CF543,
-				646EB851D0A466A8D4321F17,
-			);
-			"runOnlyForDeploymentPostprocessing" = 0;
-		};
-		"487BDCDB7EEE6C1FF87D13F6" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = 9824C60FA10D9857AB6FA2DB;
-		};
-		"83B795593851C851038089E0" = {
-			"isa" = "PBXFrameworksBuildPhase";
-			"buildActionMask" = 2147483647;
-			"files" = (
-				487BDCDB7EEE6C1FF87D13F6,
-			);
-			"runOnlyForDeploymentPostprocessing" = 0;
-		};
-		"E1E06D6CC1998A590CDB55D5" = {
-			"isa" = "XCBuildConfiguration";
-			"buildSettings" = {
-				"PRODUCT_NAME" = "QuietBrowsePrivacy";
-				"PRODUCT_BUNDLE_IDENTIFIER" = "$(QUIET_BASE_ID).privacy";
-				"INFOPLIST_FILE" = "Extensions/Privacy/Info.plist";
-				"GENERATE_INFOPLIST_FILE" = "NO";
-				"CODE_SIGN_ENTITLEMENTS" = "Extensions/Shared/ContentBlocker.entitlements";
-				"SKIP_INSTALL" = "YES";
-				"APPLICATION_EXTENSION_API_ONLY" = "YES";
-				"LD_RUNPATH_SEARCH_PATHS" = (
-					"$(inherited)",
-					"@executable_path/../Frameworks",
-					"@executable_path/../../../../Frameworks",
-				);
-				"SWIFT_OPTIMIZATION_LEVEL" = "-Onone";
-				"SWIFT_ACTIVE_COMPILATION_CONDITIONS" = "DEBUG";
-				"DEBUG_INFORMATION_FORMAT" = "dwarf";
-			};
-			"name" = "Debug";
-		};
-		"6063DEFCA69A9A598A063C7F" = {
-			"isa" = "XCBuildConfiguration";
-			"buildSettings" = {
-				"PRODUCT_NAME" = "QuietBrowsePrivacy";
-				"PRODUCT_BUNDLE_IDENTIFIER" = "$(QUIET_BASE_ID).privacy";
-				"INFOPLIST_FILE" = "Extensions/Privacy/Info.plist";
-				"GENERATE_INFOPLIST_FILE" = "NO";
-				"CODE_SIGN_ENTITLEMENTS" = "Extensions/Shared/ContentBlocker.entitlements";
-				"SKIP_INSTALL" = "YES";
-				"APPLICATION_EXTENSION_API_ONLY" = "YES";
-				"LD_RUNPATH_SEARCH_PATHS" = (
-					"$(inherited)",
-					"@executable_path/../Frameworks",
-					"@executable_path/../../../../Frameworks",
-				);
-				"SWIFT_OPTIMIZATION_LEVEL" = "-O";
-				"DEBUG_INFORMATION_FORMAT" = "dwarf-with-dsym";
-			};
-			"name" = "Release";
-		};
-		"089958DC4482318602E054E1" = {
-			"isa" = "XCConfigurationList";
-			"buildConfigurations" = (
-				E1E06D6CC1998A590CDB55D5,
-				6063DEFCA69A9A598A063C7F,
-			);
-			"defaultConfigurationIsVisible" = 0;
-			"defaultConfigurationName" = "Release";
-		};
-		"CD0AD42619C8B961DD0254E5" = {
-			"isa" = "PBXNativeTarget";
-			"buildConfigurationList" = 089958DC4482318602E054E1;
-			"buildPhases" = (
-				057A1F4159A74A2A6B539A06,
-				83B795593851C851038089E0,
-				17C1C325C424FEC4AEF8B95D,
-			);
-			"buildRules" = (
-			);
-			"dependencies" = (
-			);
-			"name" = "QuietBrowsePrivacy";
-			"productName" = "QuietBrowsePrivacy";
-			"productReference" = DB23BBD3FECE1B7D8D910C78;
-			"productType" = "com.apple.product-type.app-extension";
-		};
-		"B3B0B1FBED85A9774505D0FF" = {
-			"isa" = "PBXContainerItemProxy";
-			"containerPortal" = F6F4DA8D93E88A08220E03B7;
-			"proxyType" = 1;
-			"remoteGlobalIDString" = CD0AD42619C8B961DD0254E5;
-			"remoteInfo" = "QuietBrowsePrivacy";
-		};
-		"723A1989DBDB2FACD23DE9AF" = {
-			"isa" = "PBXTargetDependency";
-			"target" = CD0AD42619C8B961DD0254E5;
-			"targetProxy" = B3B0B1FBED85A9774505D0FF;
-		};
-		"6A2D25CDAB8C075F09EA0737" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = DB23BBD3FECE1B7D8D910C78;
 			"settings" = {
 				"ATTRIBUTES" = (
 					"RemoveHeadersOnCopy",
@@ -564,7 +429,6 @@
 			"buildActionMask" = 2147483647;
 			"files" = (
 				44732118AC4E0C059BC4565B,
-				6A2D25CDAB8C075F09EA0737,
 			);
 			"runOnlyForDeploymentPostprocessing" = 0;
 			"dstPath" = "";
@@ -634,7 +498,6 @@
 			);
 			"dependencies" = (
 				08FC17F2B5D29A369C7AB3C3,
-				723A1989DBDB2FACD23DE9AF,
 			);
 			"name" = "QuietBrowse";
 			"productName" = "QuietBrowse";
@@ -646,7 +509,6 @@
 			"children" = (
 				C2B6AF95E5FB6AF04547C8EA,
 				FD48B1032C471EA811AC8E15,
-				DB23BBD3FECE1B7D8D910C78,
 			);
 			"sourceTree" = "<group>";
 			"name" = "Products";
@@ -683,9 +545,6 @@
 					"B0A6396DD430FC772AC2D64A" = {
 						"CreatedOnToolsVersion" = "16.0";
 					};
-					"CD0AD42619C8B961DD0254E5" = {
-						"CreatedOnToolsVersion" = "16.0";
-					};
 				};
 			};
 			"buildConfigurationList" = 314425BAD361EE8153704C56;
@@ -703,7 +562,6 @@
 			"targets" = (
 				0352A6A2FCE048894C87B37E,
 				B0A6396DD430FC772AC2D64A,
-				CD0AD42619C8B961DD0254E5,
 			);
 		};
 	};

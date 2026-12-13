@@ -82,9 +82,18 @@ import Foundation
             print("Verified \(slug) · \(feed.version) · \(feed.hosts.count) refreshable domains")
             fflush(stdout)
         }
-        let manager = FilterManager(store: store, metadata: metadata, bundles: bundles)
-        let files = ["easyprivacy.txt", "easylist.txt"].map { root.appendingPathComponent($0) }
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let shipped = try FilterManager.combined(ads: Data(contentsOf: bundles["ads"]!),
+                                                  privacy: Data(contentsOf: bundles["privacy"]!), sites: SiteRules())
+        precondition(RuleStore.digest(shipped) == metadata.combined_sha256)
+        let bundledFile = root.appendingPathComponent("blockerList.json")
+        try shipped.write(to: bundledFile)
+        bundles = ["combined": bundledFile]
+        let manager = FilterManager(store: store, metadata: metadata, bundles: bundles)
+        let clean = try await manager.prepare(sites: SiteRules(), mode: .upgrade)
+        precondition(clean.lists["combined"]?.digest == metadata.combined_sha256)
+        try FileManager.default.removeItem(at: store.folder(clean.id))
+        let files = ["easyprivacy.txt", "easylist.txt"].map { root.appendingPathComponent($0) }
         mustReject { _ = try LocalLists.read([files[0]]) }
         mustReject { _ = try LocalLists.read([URL(string: "https://example.org/easylist.txt")!, files[0]]) }
         if fullLists {
@@ -160,10 +169,17 @@ import Foundation
         precondition(store.active?.sites == scoped && store.verifiedRules(for: "ads") != nil)
         let next = RuleStore(root: root,build:"next")
         precondition(next.verifiedRules(for: "ads") == nil)
+        // A build 14 pointer has only the two category records.
+        let old = store.active!
+        try store.select(RuleSnapshot(id: old.id, build: old.build, sites: old.sites,
+                                      lists: old.lists.filter { $0.key != "combined" }))
         let upgraded = FilterManager(store: next, metadata: metadata, bundles: bundles)
         let migrated = try await upgraded.prepare(sites: next.active!.sites, mode: .upgrade)
         try await upgraded.activate(migrated) {}
         precondition(next.active?.sites == scoped && next.verifiedRules(for: "ads") != nil)
+        let installed = next.verifiedRules(for: "combined")!
+        try Data("broken".utf8).write(to: installed, options: .atomic)
+        precondition(next.verifiedRules(for: "combined") == nil)
         print("PASS · WebKit, refresh, preferences, rollback, corruption, restore and upgrade")
     }
 }

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-13T17:40:46.876103+00:00",
+  "generated_at": "2026-12-13T17:57:07.063694+00:00",
   "categories": {
     "ads": {
       "seed_accepted_lines": 237,
@@ -202,6 +202,7 @@
         "license": "CC BY-SA 3.0",
         "attribution": "The EasyList authors"
       },
+      "bytes": 9078993,
       "rules_sha256": "c809c72df8ea8df978e74a781df8fb10634f8e3f2e64eacc293bdb9e65afa82e",
       "rotating_end": 6738541
     },
@@ -342,10 +343,12 @@
         "license": "CC BY-SA 3.0",
         "attribution": "The EasyList authors"
       },
+      "bytes": 7357572,
       "rules_sha256": "e1a8506302cbca648aad82f79c65467e6c2e96ec468991f97ea3355e1d5f82d6",
       "rotating_end": 6523327
     }
   },
   "mode": "upstream",
+  "combined_sha256": "9477a002bf15a14cec519f6c0298f35578545bd306e12c1e1f33127c6a6e5374",
   "webkit_validated": true
 }

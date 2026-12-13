@@ -1,6 +1,6 @@
 # Top 100 site checks
 
-QuietBrowse 1.0 build 14, tested 13 December 2026.
+QuietBrowse 1.0 builds 14 and 15, tested 13 December 2026. Build 15 combines both sets of rules into one extension. The offline checks and performance benchmark were rerun with the combined list. The live and saved-page comparisons below used build 14.
 
 The [test manifest](../tests/top-sites.json) groups domains from [Similarweb's November 2026 worldwide ranking](https://www.similarweb.com/blog/research/market-research/most-visited-websites/) by the placements they share. The test runner uses an in-memory page for each domain. The app does not visit these sites, ship the test manifest, or collect browsing results.
 
@@ -8,7 +8,7 @@ The [test manifest](../tests/top-sites.json) groups domains from [Similarweb's N
 
 Run `./tools/test.sh` on macOS with the bundled lists. WebKit compiles the shipping lists first. A second pass substitutes a private URL scheme for the network probes. A local handler supplies the test resources. Each check requires ordinary content and the site's simulated application script to remain available.
 
-| Check | Build 14 result |
+| Check | Build 15 result |
 | --- | --- |
 | Google ad auction, AdSense and Amazon ad scripts | All three blocked on all 100 test origins |
 | Google Analytics request | Blocked on all 100 |
@@ -20,15 +20,15 @@ The suite separately checks the Google Publisher Tag loader. EasyList allows thi
 
 ## YouTube
 
-The [site filters](../Filters/top-sites.txt) cover ad-specific player requests, mastheads, promoted search results, watch-page companions, display overlays, mobile cards, Music and marked Shorts slots. The [privacy rules](../Filters/privacy.txt) also target selected player event and measurement endpoints. Neither extension injects JavaScript into websites.
+The [site filters](../Filters/top-sites.txt) cover ad-specific player requests, mastheads, promoted search results, watch-page companions, display overlays, mobile cards, Music and marked Shorts slots. The [privacy rules](../Filters/privacy.txt) also target selected player event and measurement endpoints. QuietBrowse never injects JavaScript into websites.
 
 The browser tests insert a Shorts placement after load. They require the active clip, next button, playback controls and skip button to stay available. Local API requests exercise the ad-break path, analytics, normal player, captions and next-video paths with both lists enabled, with each list paused and with both paused.
 
-In a separate signed-out WebKit session with the unmodified shipping lists, a public YouTube search and a [watch page](https://www.youtube.com/watch?v=jNQXAC9IVRw) each had one matching container hidden. Three ordinary search results were visible and muted playback advanced to 8.2 seconds with controls present. An empty ad container can also match. No in-stream ad was observed in that interval. The test does not establish pre-roll or mid-roll removal. QuietBrowse leaves shared video streams and player responses intact.
+In a separate build 14 signed-out WebKit session with the unmodified shipping lists, a public YouTube search and a [watch page](https://www.youtube.com/watch?v=jNQXAC9IVRw) each had one matching container hidden. Three ordinary search results were visible and muted playback advanced to 8.2 seconds with controls present. An empty ad container can also match. No in-stream ad was observed in that interval. The test does not establish pre-roll or mid-roll removal. QuietBrowse leaves shared video streams and player responses intact.
 
 ## Additional live spot checks
 
-With the same lists enabled, fresh signed-out WebKit sessions loaded these public pages. Counts reflect a single observation after 6.5 seconds. Normal page styles also affect visibility.
+With the build 14 lists enabled, fresh signed-out WebKit sessions loaded these public pages. Counts reflect a single observation after 6.5 seconds. Normal page styles also affect visibility.
 
 | Site | Matching ad elements hidden | Visible comparison elements |
 | --- | ---: | ---: |
@@ -66,4 +66,4 @@ These are selected wrappers and marked placements, some nested or empty. They ca
 
 ## Local performance
 
-Run `./tools/benchmark_app.sh --pages` to compare 1,000 ordinary cards inserted over 10 layout passes. The benchmark alternates filtering on and off and verifies the setting with a separate ad element. On the build Mac, the median of 15 runs was 8 ms with and without filtering for the article feed. The simulated YouTube feed took 9 ms with filters off and 10 ms with filters on. These measurements exclude networking, playback, browser startup and initial rule compilation.
+Run `./tools/benchmark_app.sh --pages` to compare 1,000 ordinary cards inserted over 10 layout passes. The benchmark alternates filtering on and off and verifies the setting with a separate ad element. For build 15, the median of 15 runs on the article feed was 8 ms with filters off and 7 ms with filters on. Differences of 1 ms can reflect timing noise. The simulated YouTube feed took 9 ms with filters off and 10 ms with filters on. These measurements exclude networking, playback, browser startup and initial rule compilation.

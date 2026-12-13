@@ -1,6 +1,6 @@
 # QuietBrowse support
 
-Open Safari → Settings → Extensions and enable both **QuietBrowse Privacy** and **QuietBrowse Ads**. Privacy blocks known tracking requests and pings, and strips third-party cookies. Reload any tabs you already had open. Safari keeps filtering after you quit QuietBrowse.
+Open Safari → Settings → Extensions and enable **QuietBrowse**. A single switch blocks ads, known tracking requests and pings, and strips third-party cookies. Reload any tabs you already had open. Safari keeps filtering after you quit QuietBrowse.
 
 ## A page stopped working
 
@@ -14,6 +14,6 @@ Try **Reload filters**. To return to the lists shipped with the app, open **…*
 
 ## Contact support
 
-Email [help@tryzeus.app](mailto:help@tryzeus.app) or [open a public issue](https://github.com/anubhavmalhotra/QuietSafari/issues). Include your macOS and Safari versions, the public page URL without private parameters, which extensions were enabled and whether the issue appears after scrolling. Never send cookies or account details.
+Email [help@tryzeus.app](mailto:help@tryzeus.app) or [open a public issue](https://github.com/anubhavmalhotra/QuietSafari/issues). Include your macOS and Safari versions, the public page URL without private parameters, whether QuietBrowse was enabled and whether the issue appears after scrolling. Never send cookies or account details.
 
 [Read the QuietBrowse privacy policy](PRIVACY.md).

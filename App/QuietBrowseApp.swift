@@ -24,8 +24,7 @@ struct Blocker: Identifiable {
     let icon: String
     var identifier: String { (Bundle.main.bundleIdentifier ?? "dev.tryzeus.quietsafari") + "." + id }
     static let all = [
-        Blocker(id: "ads", title: "QuietBrowse Ads", icon: "rectangle.slash"),
-        Blocker(id: "privacy", title: "QuietBrowse Privacy", icon: "eye.slash")
+        Blocker(id: "ads", title: "QuietBrowse", icon: "shield.lefthalf.filled")
     ]
 }
 
@@ -48,7 +47,7 @@ final class DashboardModel: ObservableObject {
     var unreadable: Bool { needsRepair && current == nil }
     var enabled: Int { status.values.filter { $0 }.count }
     var supportsImports: Bool {
-        manager != nil && Blocker.all.allSatisfy { (metadata?.categories[$0.id]?.rotating ?? 0) > 0 }
+        manager != nil && ["ads", "privacy"].allSatisfy { (metadata?.categories[$0]?.rotating ?? 0) > 0 }
     }
 
     init(manager: FilterManager? = .live()) {
@@ -112,7 +111,7 @@ final class DashboardModel: ObservableObject {
             do { try await SFContentBlockerManager.reloadContentBlocker(withIdentifier: b.identifier) }
             catch { failed = true }
         }
-        if failed { throw UpdateError("Safari could not reload one or more extensions.") }
+        if failed { throw UpdateError("Safari could not reload QuietBrowse.") }
     }
 
     func reload() async {
@@ -122,7 +121,7 @@ final class DashboardModel: ObservableObject {
         do {
             try await reloadEnabled()
             failure = false
-            message = status.values.contains(true) ? "Active filters reloaded. Refresh open tabs to apply." : "Enable a blocker in Safari Settings → Extensions."
+            message = status.values.contains(true) ? "Active filters reloaded. Refresh open tabs to apply." : "Enable QuietBrowse in Safari Settings → Extensions."
         } catch { failure = true; message = error.localizedDescription }
     }
 
@@ -154,7 +153,7 @@ final class DashboardModel: ObservableObject {
             } else if candidate == nil {
                 message = "These domain lists are already installed."
             } else {
-                message = enabled > 0 ? "Filters saved. Refresh open tabs to apply." : "Filters saved. Enable a blocker in Safari to use them."
+                message = enabled > 0 ? "Filters saved. Refresh open tabs to apply." : "Filters saved. Enable QuietBrowse in Safari to use them."
             }
             return true
         } catch {

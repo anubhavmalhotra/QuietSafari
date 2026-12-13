@@ -88,7 +88,7 @@ struct DashboardContent: View {
                 }.padding(.horizontal, 4)
             }
             HStack {
-                Label("Works offline · No telemetry", systemImage: "hand.raised")
+                Label("Works offline · Zero telemetry", systemImage: "hand.raised")
                 Spacer()
                 Button("Sources and licenses") { model.notices = true }.buttonStyle(.link)
             }.font(.callout).foregroundStyle(.secondary).padding(.horizontal, 4)
@@ -101,7 +101,7 @@ struct DashboardContent: View {
         let sites = model.sites
         if model.manager == nil { return "Shared storage unavailable" }
         if model.unreadable { return "Saved settings are unreadable" }
-        if sites.pausedCount == 0 && sites.hidden.isEmpty { return "Pause a blocker or hide an item on a website." }
+        if sites.pausedCount == 0 && sites.hidden.isEmpty { return "Pause ads or tracking protection on a website." }
         let paused = sites.pausedCount == 1 ? "1 site with pauses" : "\(sites.pausedCount) sites with pauses"
         let hidden = sites.hidden.count == 1 ? "1 hide rule" : "\(sites.hidden.count) hide rules"
         return "\(paused) · \(hidden)"
@@ -115,19 +115,15 @@ struct DashboardContent: View {
     }
 
     private func blockerRow(_ blocker: Blocker) -> some View {
-        let ads = blocker.id == "ads"
-        let live = model.needsRepair ? nil : model.current?.lists[blocker.id]
-        let base = model.metadata?.categories[blocker.id]
+        let live = model.needsRepair ? nil : model.current?.lists["combined"]
+        let count = live?.count ?? model.metadata?.categories.values.reduce(0) { $0 + $1.rules }
         return HStack(spacing: 12) {
-            symbol(blocker.icon, ads ? .blue : .indigo)
+            symbol(blocker.icon, .blue)
             VStack(alignment: .leading, spacing: 3) {
                 Text(blocker.title).font(.headline)
-                if let base {
-                    let name = base.source.name == "easylist" ? "EasyList" :
-                        (base.source.name == "easyprivacy" ? "EasyPrivacy" : base.source.name)
-                    Text("\((live?.count ?? base.rules).formatted()) rules · \(name)")
+                if let count {
+                    Text("\(count.formatted()) rules · EasyList and EasyPrivacy")
                         .font(.callout).foregroundStyle(.secondary)
-                        .help("Domain list revision \(String(live?.version ?? base.version ?? 0))")
                 }
                 if let error = model.errors[blocker.id] {
                     Text(error).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -187,12 +183,10 @@ private struct ProtectionHeader: View {
 
     private var summary: (String, String) {
         if model.needsRepair { return ("Filters need attention", "Saved site rules may be unavailable until you restore filters.") }
-        if !model.errors.isEmpty { return ("Check Safari settings", "Safari couldn’t confirm the status of both extensions.") }
-        if model.status.count < 2 { return ("Checking protection…", "Reading extension settings from Safari.") }
-        if model.enabled == 2 { return ("Both blockers are on", "Safari filters ads, trackers and third-party cookies.") }
-        if model.enabled == 0 { return ("Set up protection", "Enable Privacy and Ads in Safari Settings → Extensions.") }
-        if model.status["ads"] == true { return ("Ad blocking is on", "Tracking protection is off. Enable Privacy in Safari.") }
-        return ("Privacy is on", "Enable Ads in Safari to block sponsored placements.")
+        if !model.errors.isEmpty { return ("Check Safari settings", "Safari couldn’t confirm the extension’s status.") }
+        if model.status.isEmpty { return ("Checking protection…", "Reading extension settings from Safari.") }
+        if model.enabled == 1 { return ("Protection is on", "Safari filters ads, trackers and third-party cookies.") }
+        return ("Set up protection", "Enable QuietBrowse in Safari Settings → Extensions.")
     }
 
     var body: some View {
@@ -244,10 +238,10 @@ struct SiteEditor: View {
 
         var hint: String {
             switch self {
-            case .both: return "Pause both extensions for these domains and their subdomains."
+            case .both: return "Pause all filtering for these domains and their subdomains."
             case .ads: return "Pause ad blocking and item hiding. Privacy can keep filtering."
             case .privacy: return "Pause tracker blocking. Ads can keep filtering."
-            case .hide: return "Hide a CSS class or ID on one site using the Ads extension."
+            case .hide: return "Hide a CSS class or ID on one site."
             }
         }
     }

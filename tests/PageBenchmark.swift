@@ -14,12 +14,10 @@ struct PageBenchmark {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = WKContentRuleListStore(url: root)!
-        var lists = [WKContentRuleList]()
-        for slug in ["Ads", "Privacy"] {
-            let json = try String(contentsOfFile: "Extensions/\(slug)/blockerList.json", encoding: .utf8)
-            let compiled = try await store.compileContentRuleList(forIdentifier: slug, encodedContentRuleList: json)
-            lists.append(compiled!)
-        }
+        let ads = try String(contentsOfFile: "Extensions/Ads/blockerList.json", encoding: .utf8)
+        let privacy = try String(contentsOfFile: "Extensions/Privacy/blockerList.json", encoding: .utf8)
+        let json = String(ads.dropLast()) + "," + String(privacy.dropFirst())
+        let list = try await store.compileContentRuleList(forIdentifier: "combined", encodedContentRuleList: json)!
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 1000, height: 800), configuration: config)
@@ -27,7 +25,7 @@ struct PageBenchmark {
         func sample(_ enabled: Bool, youtube: Bool) async throws -> Double {
             let controller = config.userContentController
             controller.removeAllContentRuleLists()
-            if enabled { lists.forEach { controller.add($0) } }
+            if enabled { controller.add(list) }
             let marker = UUID().uuidString
             let control = youtube
                 ? "<ytd-rich-item-renderer id='control'><ytd-ad-slot-renderer>Test</ytd-ad-slot-renderer></ytd-rich-item-renderer>"
