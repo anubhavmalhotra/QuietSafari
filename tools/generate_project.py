@@ -29,7 +29,7 @@ def configs(name,settings):
     return add(name+'ConfigList','XCConfigurationList',buildConfigurations=refs,defaultConfigurationIsVisible=0,defaultConfigurationName='Release')
 def group(name,children,display=None):
     return add(name,'PBXGroup',children=children,sourceTree='<group>',**({'name':display} if display else {}))
-common={'SDKROOT':'macosx','MACOSX_DEPLOYMENT_TARGET':'13.0','SWIFT_VERSION':'5.0','CLANG_ENABLE_MODULES':'YES','ENABLE_USER_SCRIPT_SANDBOXING':'YES','MARKETING_VERSION':'1.0','CURRENT_PROJECT_VERSION':'13','QUIET_BASE_ID':'dev.tryzeus.quietsafari','QUIET_RULE_GROUP':'$(DEVELOPMENT_TEAM).$(QUIET_BASE_ID).rules','CODE_SIGN_STYLE':'Automatic','ENABLE_HARDENED_RUNTIME':'YES'}
+common={'SDKROOT':'macosx','MACOSX_DEPLOYMENT_TARGET':'13.0','SWIFT_VERSION':'5.0','CLANG_ENABLE_MODULES':'YES','ENABLE_USER_SCRIPT_SANDBOXING':'YES','MARKETING_VERSION':'1.0','CURRENT_PROJECT_VERSION':'14','QUIET_BASE_ID':'dev.tryzeus.quietsafari','QUIET_RULE_GROUP':'$(DEVELOPMENT_TEAM).$(QUIET_BASE_ID).rules','CODE_SIGN_STYLE':'Automatic','ENABLE_HARDENED_RUNTIME':'YES'}
 project_config=configs('Project',common)
 app_swift=file('AppSwift','App/QuietBrowseApp.swift','sourcecode.swift')
 dashboard=file('Dashboard','App/Dashboard.swift','sourcecode.swift')

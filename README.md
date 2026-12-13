@@ -29,6 +29,12 @@ Enter one domain or HTTP(S) address per line in a pause tab. QuietBrowse saves j
 
 The generated lists adapt a subset of EasyList and EasyPrivacy. The [build metadata](App/rules-metadata.json) records feed revisions, hashes, rule counts and skipped lines. See [filter attribution and licenses](Filters/SOURCES.md), [privacy](PRIVACY.md) and [support](SUPPORT.md).
 
+### YouTube and other popular sites
+
+Build 14 adds [site-specific rules](Filters/top-sites.txt) for YouTube, search engines, shopping results, social feeds and publishers. YouTube rules target ad-break requests, promoted cards, display overlays and marked Shorts slots while keeping playback and skip controls available. Ads delivered inside a video stream can still play.
+
+The [top 100 report](docs/top-sites.md) covers network checks on 100 simulated origins, paired ad and regular-content examples on 61 of them, public page samples and live playback checks. The app never loads test pages.
+
 ## Offline updates and recovery
 
 Build 13 removes automatic checks and in-app downloads. For optional domain updates, select **Import…** and choose local copies of `easylist.txt` and `easyprivacy.txt` together. Use trusted sources. The app validates the file format, titles, revisions, size and domains. It cannot authenticate who supplied the text. Only simple third-party domain rules can change through imports. Selectors, paths, cookie rules and site fixes ship with app releases.
@@ -61,7 +67,7 @@ The offline suite exercises the converter, compiles the unmodified lists, and ch
 ./tools/benchmark_app.sh --pages
 ```
 
-The first command measures five site edits after a warm-up, integrity checks and a separate WebKit preflight. It reports peak process memory using macOS time. Safari’s own extension reload is outside this timing. The second command alternates both lists on and off in a temporary WKWebView. It measures 1,000 synthetic cards and 10 layout passes over 15 samples per case. It checks an ad element to confirm each switch. No browser history, external requests or live page data are involved.
+The first command measures five site edits after a warm-up, integrity checks and a separate WebKit preflight. It reports peak process memory using macOS time. Safari’s own extension reload is outside this timing. The second command alternates both lists on and off in a temporary WKWebView. It measures article and YouTube feeds with 1,000 synthetic cards and 10 layout passes over 15 samples per case. It checks an ad element to confirm each switch. No browser history, external requests or live page data are involved.
 
 ## Maintain the lists
 

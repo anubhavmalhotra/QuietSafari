@@ -376,7 +376,7 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--offline', action='store_true', help='require both cached feeds (default)')
     mode.add_argument('--download', action='store_true', help='explicitly download both public feeds for the build')
-    mode.add_argument('--seed-only', action='store_true', help='generate only independent seed/custom rules')
+    mode.add_argument('--seed-only', action='store_true', help='generate bundled site fixes, seeds and custom rules without feeds')
     parser.add_argument('--skip-webkit-validation', action='store_true', help='skip real WebKit compilation (not recommended on Mac)')
     args = parser.parse_args()
     allow = [domain(s.split('#',1)[0].strip()) for s in (FILTERS/'allowlist.txt').read_text().splitlines() if s.split('#',1)[0].strip()]
@@ -396,9 +396,13 @@ def main():
             if not text.lstrip().startswith('[Adblock Plus') or ('! title: '+name) not in text[:500].lower():
                 raise ValueError('Unexpected filter source')
             metadata['mode'] = 'upstream'
+        custom = (FILTERS/('custom-'+category+'.txt')).read_text()
+        if category == 'ads':
+            # Keep reviewed placements in the fixed part of the list. As for
+            # custom rules, unsupported syntax must fail the build loudly.
+            custom = (FILTERS/'top-sites.txt').read_text() + '\n' + custom
         rules, stats = compile_lists((FILTERS/(category+'.txt')).read_text(), text,
-                                     (FILTERS/('custom-'+category+'.txt')).read_text(),
-                                     allow, privacy=category == 'privacy')
+                                     custom, allow, privacy=category == 'privacy')
         if raw is not None:
             version = re.search(r'^! Version: ([0-9]{12})$',text,re.M)
             if not version or stats.get('rotating',0)<30000: raise ValueError('Incomplete feed')

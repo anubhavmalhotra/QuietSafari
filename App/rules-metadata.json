@@ -1,14 +1,15 @@
 {
-  "generated_at": "2026-12-13T17:09:52.065936+00:00",
+  "generated_at": "2026-12-13T17:40:46.876103+00:00",
   "categories": {
     "ads": {
-      "seed_accepted_lines": 239,
+      "seed_accepted_lines": 237,
       "upstream_skipped_lines": 17860,
       "upstream_accepted_lines": 65308,
       "upstream_seed_duplicate": 81,
       "upstream_skipped_cosmetic_exception": 339,
       "upstream_skipped_network_exceptions": 207,
       "scoped_ad_selectors": 411,
+      "custom_accepted_lines": 90,
       "generic_ad_selectors": 1119,
       "rotating": 49990,
       "fixed_hosts": [
@@ -189,10 +190,10 @@
         "stripe.network",
         "stripecdn.com"
       ],
-      "rules": 64497,
-      "block": 55933,
+      "rules": 64589,
+      "block": 55952,
       "ignore-previous-rules": 548,
-      "css-display-none": 8016,
+      "css-display-none": 8089,
       "version": 202612131643,
       "source": {
         "name": "easylist",
@@ -201,11 +202,11 @@
         "license": "CC BY-SA 3.0",
         "attribution": "The EasyList authors"
       },
-      "rules_sha256": "b9b9a70402d95905703dd2c37a5de637b2de31df4af294d5fbb8b7d7334fdae2",
+      "rules_sha256": "c809c72df8ea8df978e74a781df8fb10634f8e3f2e64eacc293bdb9e65afa82e",
       "rotating_end": 6738541
     },
     "privacy": {
-      "seed_accepted_lines": 88,
+      "seed_accepted_lines": 96,
       "upstream_skipped_lines": 3974,
       "upstream_accepted_lines": 53029,
       "upstream_seed_duplicate": 52,
@@ -329,8 +330,8 @@
         "stripe.network",
         "stripecdn.com"
       ],
-      "rules": 53162,
-      "block": 52382,
+      "rules": 53178,
+      "block": 52398,
       "ignore-previous-rules": 779,
       "block-cookies": 1,
       "version": 202612131643,
@@ -341,7 +342,7 @@
         "license": "CC BY-SA 3.0",
         "attribution": "The EasyList authors"
       },
-      "rules_sha256": "b555a3c511777db78ecc6ec740c7bdad62e496588867fae2b601a3a82cb351ff",
+      "rules_sha256": "e1a8506302cbca648aad82f79c65467e6c2e96ec468991f97ea3355e1d5f82d6",
       "rotating_end": 6523327
     }
   },

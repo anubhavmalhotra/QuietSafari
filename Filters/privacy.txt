@@ -88,3 +88,12 @@
 ||app-measurement.com^$third-party
 ||analytics.adjust.com^$third-party
 ||appsflyer.com^$third-party
+! YouTube player telemetry. Leave playback, resume, media and captions alone.
+||youtube.com/api/stats/atr^$xmlhttprequest,image,ping
+||youtube.com/api/stats/delayplay^$xmlhttprequest,image,ping
+||youtube.com/api/stats/qoe^$xmlhttprequest,image,ping
+||youtube.com/ptracking^$xmlhttprequest,image,ping
+||youtube.com/pcs/activeview^$xmlhttprequest,image,ping
+||youtube.com/youtubei/v1/log_event^$xmlhttprequest,ping
+||youtube-nocookie.com/youtubei/v1/log_event^$xmlhttprequest,ping
+||youtubei.googleapis.com/youtubei/v1/log_event^$xmlhttprequest,ping

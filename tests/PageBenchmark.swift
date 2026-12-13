@@ -24,17 +24,24 @@ struct PageBenchmark {
         config.websiteDataStore = .nonPersistent()
         let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 1000, height: 800), configuration: config)
 
-        func sample(_ enabled: Bool) async throws -> Double {
+        func sample(_ enabled: Bool, youtube: Bool) async throws -> Double {
             let controller = config.userContentController
             controller.removeAllContentRuleLists()
             if enabled { lists.forEach { controller.add($0) } }
             let marker = UUID().uuidString
+            let control = youtube
+                ? "<ytd-rich-item-renderer id='control'><ytd-ad-slot-renderer>Test</ytd-ad-slot-renderer></ytd-rich-item-renderer>"
+                : "<ins id='control' class='adsbygoogle'>Test</ins>"
+            let row = youtube
+                ? "<ytd-rich-item-renderer><ytd-thumbnail>Cover</ytd-thumbnail><h3>Video</h3><a>Channel</a></ytd-rich-item-renderer>"
+                : "<article class=card><header>Title</header><p>Article</p><aside>More</aside></article>"
             let page = """
             <!doctype html><meta charset="utf-8">
-            <ins id="control" class="adsbygoogle">Test</ins><main></main>
+            <style>ytd-rich-item-renderer { display:block }</style>
+            \(control)<main></main>
             <script>
               const feed = document.querySelector('main')
-              const row = '<article class="card"><header>Title</header><p>Article</p><aside>More</aside></article>'
+              const row = '\(row)'
               const batch = row.repeat(100)
               const filtered = getComputedStyle(document.querySelector('#control')).display === 'none'
               const start = performance.now()
@@ -45,7 +52,7 @@ struct PageBenchmark {
               window.measurement = { id: '\(marker)', filtered, ms: performance.now() - start }
             </script>
             """
-            web.loadHTMLString(page, baseURL: URL(string: "https://publisher.example/"))
+            web.loadHTMLString(page, baseURL: URL(string: youtube ? "https://www.youtube.com/" : "https://publisher.example/"))
             for _ in 0..<200 {
                 try await Task.sleep(nanoseconds: 20_000_000)
                 let result = try await web.evaluateJavaScript("window.measurement || {}")
@@ -57,17 +64,20 @@ struct PageBenchmark {
             }
             throw Failure.timedOut
         }
-        var results = [false: [Double](), true: [Double]()]
-        for i in 0...15 {
-            for enabled in [i.isMultiple(of: 2), !i.isMultiple(of: 2)] {
-                let ms = try await sample(enabled)
-                if i > 0 { results[enabled]!.append(ms) }
+        for youtube in [false, true] {
+            var results = [false: [Double](), true: [Double]()]
+            for i in 0...15 {
+                for enabled in [i.isMultiple(of: 2), !i.isMultiple(of: 2)] {
+                    let ms = try await sample(enabled, youtube: youtube)
+                    if i > 0 { results[enabled]!.append(ms) }
+                }
             }
-        }
-        for enabled in [false, true] {
-            let median = results[enabled]!.sorted()[7]
-            print(String(format: "Median of 15 local pages · 1,000 cards, 10 layouts · filters %@ · %.2f ms",
-                         enabled ? "on" : "off", median))
+            print(youtube ? "Simulated YouTube feed" : "Article feed")
+            for enabled in [false, true] {
+                let median = results[enabled]!.sorted()[7]
+                print(String(format: "Median of 15 local pages · 1,000 cards, 10 layouts · filters %@ · %.2f ms",
+                             enabled ? "on" : "off", median))
+            }
         }
     }
 }

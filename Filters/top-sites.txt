@@ -1,0 +1,106 @@
+! QuietBrowse site fixes. Includes adaptations of EasyList by The EasyList authors.
+! CC BY-SA 3.0. See SOURCES.md. Keep each selector scoped to its publisher.
+!
+! YouTube. Match the ad-specific path segment without touching /player,
+! /next, /videoplayback, captions or a URL containing the path in a query.
+||youtube.com/youtubei/v1/player/ad_break^$xmlhttprequest,script
+||youtube-nocookie.com/youtubei/v1/player/ad_break^$xmlhttprequest,script
+||youtubei.googleapis.com/youtubei/v1/player/ad_break^$xmlhttprequest,script
+||youtube.com/get_midroll_info^$xmlhttprequest,script
+||youtube.com/get_video_info?adunit=$xmlhttprequest,script,first-party
+||youtube.com/get_video_info?*&adunit=$xmlhttprequest,script,first-party
+||youtube-nocookie.com/pagead/$xmlhttprequest,script,image,ping
+youtube.com###masthead-ad
+youtube.com##ytd-video-masthead-ad-v3-renderer
+youtube.com##ytd-search-pyv-renderer
+youtube.com##ytd-compact-promoted-video-renderer
+youtube.com##ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"]
+youtube.com###player-ads
+! Hide display creatives, never the player, its controls, the skip button or a playing Short.
+youtube.com,youtube-nocookie.com##.ytp-ad-image-overlay
+youtube.com,youtube-nocookie.com##.ytp-ad-overlay-slot:not(:has(button, video))
+youtube.com###shorts-inner-container > .ytd-shorts:has(> .ytd-reel-video-renderer > ytd-ad-slot-renderer):not(:has(video, button))
+m.youtube.com##lazy-list > ad-slot-renderer
+m.youtube.com##ytm-rich-item-renderer:has(> ad-slot-renderer)
+m.youtube.com##ytm-companion-slot[data-content-type]:has(> ytm-companion-ad-renderer)
+music.youtube.com##ytmusic-ad-slot-renderer
+music.youtube.com##ytmusic-promoted-sparkles-web-renderer
+!
+! Search and assistant results
+google.com,google.co.in,google.co.uk,google.ca,google.com.au,google.de,google.fr,google.es,google.it,google.co.jp,google.com.br##[data-text-ad]
+google.com###commercial-unit-desktop-top
+google.com###rhs .commercial-unit-desktop-rhs
+bing.com###b_results > li.b_adTop
+bing.com###b_context .b_ad
+duckduckgo.com##[data-layout="ad"]
+duckduckgo.com##.result--ad
+search.brave.com###search-ad[data-type="ad"]
+chatgpt.com##section[data-conversation-ads-supplement]
+baidu.com###content_left [data-tuiguang]
+!
+! Prefer the specific promoted item over the feed, author or linked site.
+x.com,twitter.com##article[data-testid="tweet"]:has([data-testid="promotedIndicator"])
+x.com,twitter.com##[data-testid="cellInnerDiv"]:has([data-testid="placementTracking"] [data-testid$="-impression-pixel"])
+facebook.com##[role="feed"] [role="article"]:has(a[aria-label="Advertiser link"])
+instagram.com,threads.com##article:has(a[href^="/ads/about/"][aria-label="Sponsored"])
+linkedin.com##[componentkey*="urn:li:sponsoredContentV2"]
+linkedin.com##[data-sponsored-tracking-url]
+linkedin.com##article[data-is-sponsored="true"]
+linkedin.com##iframe[componentkey$="_ad"]
+pinterest.com##[data-grid-item="true"]:has([data-test-id="promoted-pin"])
+tiktok.com##[data-e2e="recommend-list-item-container"]:has([data-e2e="ad-tag"])
+twitch.tv##[data-test-selector="sda-wrapper"]
+bilibili.com##.bili-video-card:has(.bili-video-card__info--ad)
+bilibili.com##.bili-video-card:has(.ad-report)
+imdb.com##[data-testid="media-sheet__attr-banner"]
+!
+! Marketplaces
+amazon.com,amazon.co.uk,amazon.in,amazon.ca,amazon.de,amazon.fr,amazon.it,amazon.es,amazon.co.jp,amazon.com.au##.s-result-item:has(.puis-sponsored-label-text)
+amazon.com,amazon.co.uk,amazon.in,amazon.ca,amazon.de,amazon.fr,amazon.it,amazon.es,amazon.co.jp,amazon.com.au##[id^="sponsoredProducts"][id$="_feature_div"]
+amazon.com,amazon.co.uk,amazon.in,amazon.ca,amazon.de,amazon.fr,amazon.it,amazon.es,amazon.co.jp,amazon.com.au##.s-result-list > .a-section:has(.sbv-ad-content-container)
+walmart.com##[data-item-id][data-test-id="gpt-main"]:has([data-test-id="gpt-sponsored-tag-container"])
+target.com##[class*="pubAdWrapper"]
+target.com##[class*="RoundelAdContainer"]:has([data-test="sponsored-text"])
+ebay.com##div[title="ADVERTISEMENT"]
+ebay.com##li.s-card:has([aria-label="Sponsored"])
+etsy.com###search-results li:has([id^="ad-listing-title-"])
+etsy.com##ul[data-results-grid-container] li:has([id^="ad-listing-title-"])
+temu.com##.autoFitGoodsList > div:has([role="text"][aria-label="AD"])
+temu.com##li.splide__slide:has([role="text"][aria-label="AD"])
+aliexpress.com##div[data-spm="seoads"]
+!
+! Publishers. Collapse empty wrappers as well as the ad content inside them.
+weather.com##section.adContainer[aria-label="Advertisement"]
+weather.com##[data-block-type="Taboola"]
+bbc.com,bbc.co.uk##[data-testid="ad-unit"]
+cnn.com##.ad-slot.ad-slot_redesign
+cnn.com##[data-zone-label="Paid Partner Content"]
+nytimes.com##[data-testid="StandardAd"]
+espn.com,espncricinfo.com,cricinfo.com##.ad-wrapper:has(.ad-slot)
+espn.com,espncricinfo.com,cricinfo.com##.ad-banner-wrapper
+cricbuzz.com###ad_skin.ad-skin
+cricbuzz.com##.leaderboard-ad-container
+cricbuzz.com##[id^="taboola-mid-home-"]
+cricbuzz.com##[id^="taboola-right-home-"]
+globo.com##.section-ad
+globo.com##section.ad-container
+globo.com##.destaque-trilho-headline-sponsorship--ad
+yahoo.com##.cls-ad-rail
+yahoo.com##[data-bottom-sticky-ad="true"]
+yahoo.com###ntkGamAdContainer
+yahoo.co.jp##[id^="yads_"]
+naver.com###ad_premium_area
+dcinside.com##ins.kakao_ad_area[data-ad-unit]
+dcinside.com##.ad_top:has(ins.kakao_ad_area)
+yandex.ru,ya.ru,dzen.ru,mail.ru,vk.ru,vkvideo.ru,ok.ru,rutube.ru##[id^="yandex_rtb_"]
+yandex.ru,ya.ru,dzen.ru,mail.ru,vk.ru,vkvideo.ru,ok.ru,rutube.ru##[id^="yandex_ad_"]
+!
+! Regional ad tags. Keep mixed-content CDNs available to the publisher.
+||yads.c.yimg.jp^$script,xmlhttprequest,domain=yahoo.co.jp
+||gfp.veta.naver.com^$script,xmlhttprequest,domain=naver.com
+||t1.daumcdn.net/kas/static/ba.min.js$script
+||t1.daumcdn.net/adfit/static/ad.min.js$script
+||adfit.kakao.com^$third-party,script,xmlhttprequest
+||pos.baidu.com^$script,xmlhttprequest,subdocument
+||cpro.baidustatic.com^$third-party,script,xmlhttprequest
+||yandex.ru/ads/system/context.js$script

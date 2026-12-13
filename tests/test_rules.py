@@ -80,6 +80,40 @@ class RuleTests(unittest.TestCase):
         self.assertFalse(blocked(self.ads,'https://www.facebook.com/travel',page='https://www.facebook.com/',third=False))
         self.assertFalse(blocked(self.ads,'https://doubleclick.net.example.org/ad'))
         self.assertFalse(blocked(self.ads,'https://doubleclick.net/ad',page='https://doubleclick.net/',third=False))
+
+    def test_youtube_ad_requests_and_lookalikes(self):
+        page = 'https://www.youtube.com/'
+        for path in ('youtubei/v1/player/ad_break', 'youtubei/v1/player/ad_break?key=test',
+                     'get_midroll_info?v=123', 'get_video_info?adunit=abc',
+                     'get_video_info?v=123&adunit=xyz'):
+            self.assertTrue(blocked(self.ads, page + path, page, 'raw', False), path)
+        for path in ('youtubei/v1/player?key=test', 'youtubei/v1/player/ad_breakdown',
+                     'get_video_info?v=123&noadunit=abc', 'watch?next=/youtubei/v1/player/ad_break',
+                     'api/timedtext?lang=en', 'youtubei/v1/next', 'youtubei/v1/get_transcript'):
+            for rules in (self.ads, self.privacy):
+                self.assertFalse(blocked(rules, page + path, page, 'raw', False), path)
+        for rules in (self.ads, self.privacy):
+            self.assertFalse(blocked(rules, 'https://rr1.googlevideo.com/videoplayback?range=0-1023',
+                                     page, 'media', True))
+        self.assertFalse(blocked(self.ads, 'https://notyoutube.com/youtubei/v1/player/ad_break',
+                                 page, 'raw', True))
+
+    def test_youtube_telemetry(self):
+        page = 'https://www.youtube.com/'
+        for path in ('ptracking?video_id=xyz', 'api/stats/atr?ns=yt', 'api/stats/qoe?event=test',
+                     'api/stats/delayplay', 'pcs/activeview?x=1', 'youtubei/v1/log_event?alt=json'):
+            self.assertTrue(blocked(self.privacy, page + path, page, 'raw', False), path)
+        self.assertFalse(blocked(self.privacy, page + 'youtubei/v1/log_eventual', page, 'raw', False))
+        self.assertFalse(blocked(self.privacy, page + 'youtubei/v1/log_event', page, 'document', False))
+
+    def test_site_tag_restrictions(self):
+        for url, host in (('https://yads.c.yimg.jp/js/yads.js', 'news.yahoo.co.jp'),
+                          ('https://gfp.veta.naver.com/adcall', 'www.naver.com')):
+            self.assertTrue(blocked(self.ads, url, 'https://' + host + '/', 'script'))
+            self.assertFalse(blocked(self.ads, url, 'https://unrelated.example/', 'script'))
+        self.assertFalse(blocked(self.ads, 'https://t1.daumcdn.net/assets/player.js'))
+        self.assertFalse(blocked(self.ads, 'https://yandex.ru/search/?text=ads/system/context.js'))
+
     def test_allowlist(self):
         rules,_ = u.compile_lists('||ads.example.net^\n##.ad-widget',allow=['example.org'])
         self.assertFalse(actions(rules,'https://ads.example.net/a','https://www.example.org/'))

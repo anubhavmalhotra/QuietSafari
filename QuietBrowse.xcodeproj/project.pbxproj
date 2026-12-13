@@ -14,7 +14,7 @@
 				"CLANG_ENABLE_MODULES" = "YES";
 				"ENABLE_USER_SCRIPT_SANDBOXING" = "YES";
 				"MARKETING_VERSION" = "1.0";
-				"CURRENT_PROJECT_VERSION" = "13";
+				"CURRENT_PROJECT_VERSION" = "14";
 				"QUIET_BASE_ID" = "dev.tryzeus.quietsafari";
 				"QUIET_RULE_GROUP" = "$(DEVELOPMENT_TEAM).$(QUIET_BASE_ID).rules";
 				"CODE_SIGN_STYLE" = "Automatic";
@@ -34,7 +34,7 @@
 				"CLANG_ENABLE_MODULES" = "YES";
 				"ENABLE_USER_SCRIPT_SANDBOXING" = "YES";
 				"MARKETING_VERSION" = "1.0";
-				"CURRENT_PROJECT_VERSION" = "13";
+				"CURRENT_PROJECT_VERSION" = "14";
 				"QUIET_BASE_ID" = "dev.tryzeus.quietsafari";
 				"QUIET_RULE_GROUP" = "$(DEVELOPMENT_TEAM).$(QUIET_BASE_ID).rules";
 				"CODE_SIGN_STYLE" = "Automatic";

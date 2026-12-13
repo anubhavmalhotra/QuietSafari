@@ -1,0 +1,350 @@
+[
+  {
+    "domains": [
+      "aliexpress.com"
+    ],
+    "markup": "<div id=paid data-spm=seoads></div><div id=organic data-spm=search></div>"
+  },
+  {
+    "domains": [
+      "amazon.co.jp",
+      "amazon.co.uk",
+      "amazon.com",
+      "amazon.de",
+      "amazon.in"
+    ],
+    "markup": "<div id=paid class=s-result-item><span class=puis-sponsored-label-text></span></div><div id=organic class=s-result-item><span class=puis-price></span></div>"
+  },
+  {
+    "domains": [
+      "baidu.com"
+    ],
+    "markup": "<div id=content_left><div id=paid data-tuiguang></div><div id=organic class=result></div></div>",
+    "tag": "pos.baidu.com/ads.js"
+  },
+  {
+    "domains": [
+      "bbc.co.uk",
+      "bbc.com"
+    ],
+    "markup": "<div id=paid data-testid=ad-unit><div data-component=ad-slot></div></div><div id=organic data-testid=card-text-wrapper></div>"
+  },
+  {
+    "domains": [
+      "bilibili.com"
+    ],
+    "markup": "<div id=paid class=bili-video-card><span class=bili-video-card__info--ad></span></div><div id=organic class=bili-video-card></div>"
+  },
+  {
+    "domains": [
+      "bing.com"
+    ],
+    "markup": "<ol id=b_results><li id=paid class=b_adTop></li><li id=organic class=b_algo></li></ol>"
+  },
+  {
+    "domains": [
+      "booking.com"
+    ],
+    "markup": "<div id=paid data-testid=property-card><div data-testid=new-ad-design-badge></div></div><div id=organic data-testid=property-card></div>",
+    "requiresFeed": true
+  },
+  {
+    "domains": [
+      "brave.com"
+    ],
+    "markup": "<div id=search-ad data-type=ad class=snippet><div id=paid></div></div><div id=organic class=snippet data-type=web></div>",
+    "origin": "search.brave.com"
+  },
+  {
+    "domains": [
+      "chatgpt.com"
+    ],
+    "markup": "<section id=paid data-conversation-ads-supplement></section><section id=organic data-testid=conversation-turn-1></section>"
+  },
+  {
+    "domains": [
+      "chess.com"
+    ],
+    "markup": "<div id=paid class=game-over-ad-component></div><div id=organic class=game-over-component></div>",
+    "requiresFeed": true
+  },
+  {
+    "domains": [
+      "cnn.com"
+    ],
+    "markup": "<div class=container__ads><div id=paid class='ad-slot ad-slot_redesign'></div><a id=organic class=container__link></a></div>"
+  },
+  {
+    "domains": [
+      "cricbuzz.com"
+    ],
+    "markup": "<div id=paid class=leaderboard-ad-container></div><div id=organic class=leaderboard></div>"
+  },
+  {
+    "domains": [
+      "cricinfo.com",
+      "espn.com"
+    ],
+    "markup": "<div id=paid class=ad-wrapper><div class=ad-slot></div></div><article id=organic class=story></article>"
+  },
+  {
+    "domains": [
+      "dcinside.com"
+    ],
+    "markup": "<ins id=paid class=kakao_ad_area data-ad-unit=DAN-123></ins><article id=organic></article>",
+    "tag": "t1.daumcdn.net/kas/static/ba.min.js"
+  },
+  {
+    "domains": [
+      "duckduckgo.com"
+    ],
+    "markup": "<li id=paid data-layout=ad></li><li id=organic data-layout=organic></li>"
+  },
+  {
+    "domains": [
+      "dzen.ru",
+      "mail.ru",
+      "ok.ru",
+      "rutube.ru",
+      "vk.ru",
+      "vkvideo.ru",
+      "ya.ru",
+      "yandex.ru"
+    ],
+    "markup": "<div id=yandex_rtb_123><span id=paid></span></div><div id=organic class=yandex-search></div>",
+    "tag": "yandex.ru/ads/system/context.js"
+  },
+  {
+    "domains": [
+      "ebay.com"
+    ],
+    "markup": "<ul><li id=paid class=s-card><span aria-label=Sponsored></span></li><li id=organic class=s-card></li></ul>"
+  },
+  {
+    "domains": [
+      "eporner.com"
+    ],
+    "markup": "<div id=admobileoutstream><span id=paid></span></div><video id=organic controls></video>",
+    "requiresFeed": true
+  },
+  {
+    "domains": [
+      "etsy.com"
+    ],
+    "markup": "<ul data-results-grid-container><li id=paid><div id=ad-listing-title-12></div></li><li id=organic><div id=listing-title-34></div></li></ul>"
+  },
+  {
+    "domains": [
+      "facebook.com"
+    ],
+    "markup": "<div role=feed><div role=article id=paid><a aria-label='Advertiser link'></a></div><div id=organic role=article><a aria-label='Profile'></a></div></div>"
+  },
+  {
+    "domains": [
+      "fandom.com"
+    ],
+    "markup": "<div id=paid class=fandom-ad-wrapper></div><article id=organic class=page></article>",
+    "requiresFeed": true
+  },
+  {
+    "domains": [
+      "globo.com"
+    ],
+    "markup": "<div id=paid class=section-ad></div><article id=organic class=post></article>"
+  },
+  {
+    "domains": [
+      "google.com"
+    ],
+    "markup": "<div id=paid data-text-ad></div><div id=organic data-text></div>",
+    "tag": "www.google.com/pagead/ads"
+  },
+  {
+    "domains": [
+      "imdb.com"
+    ],
+    "markup": "<div id=paid data-testid=media-sheet__attr-banner></div><div id=organic data-testid=media-sheet></div>"
+  },
+  {
+    "domains": [
+      "instagram.com",
+      "threads.com"
+    ],
+    "markup": "<article id=paid><a href='/ads/about/123' aria-label=Sponsored></a></article><article id=organic><a href='/post/123' aria-label=Sponsored></a></article>"
+  },
+  {
+    "domains": [
+      "linkedin.com"
+    ],
+    "markup": "<article id=paid componentkey='urn:li:sponsoredContentV2:111'></article><article id=organic data-is-sponsored=false></article>"
+  },
+  {
+    "domains": [
+      "msn.com"
+    ],
+    "markup": "<div id=displayAdCard><span id=paid></span></div><div id=organic class=card></div>",
+    "requiresFeed": true
+  },
+  {
+    "domains": [
+      "music.youtube.com"
+    ],
+    "markup": "<ytmusic-ad-slot-renderer id=paid></ytmusic-ad-slot-renderer><ytmusic-player-bar id=organic></ytmusic-player-bar>",
+    "tag": "music.youtube.com/youtubei/v1/player/ad_break"
+  },
+  {
+    "domains": [
+      "naver.com"
+    ],
+    "markup": "<div id=ad_premium_area><span id=paid></span></div><div id=organic class=search_area></div>",
+    "tag": "gfp.veta.naver.com/adcall"
+  },
+  {
+    "domains": [
+      "news.yahoo.co.jp",
+      "yahoo.co.jp"
+    ],
+    "markup": "<div id=yads_123><span id=paid></span></div><div id=organic class=story></div>",
+    "tag": "yads.c.yimg.jp/js/yads.js"
+  },
+  {
+    "domains": [
+      "nytimes.com"
+    ],
+    "markup": "<div id=paid data-testid=StandardAd></div><div id=organic data-testid=story-wrapper></div>"
+  },
+  {
+    "domains": [
+      "pinterest.com"
+    ],
+    "markup": "<div id=paid data-grid-item=true><div data-test-id=promoted-pin></div></div><div id=organic data-grid-item=true><a rel=nofollow></a></div>"
+  },
+  {
+    "domains": [
+      "reddit.com"
+    ],
+    "markup": "<shreddit-post id=paid is-promoted=true></shreddit-post><shreddit-post id=organic is-promoted=false></shreddit-post>",
+    "tag": "www.reddit.com/api/v1/ads/list"
+  },
+  {
+    "domains": [
+      "roblox.com"
+    ],
+    "markup": "<div id=Skyscraper-Abp-Left><span id=paid></span></div><div id=organic class=game-grid></div>",
+    "requiresFeed": true
+  },
+  {
+    "domains": [
+      "spotify.com"
+    ],
+    "markup": "<div id=paid class=ads-container></div><audio id=organic controls></audio>",
+    "requiresFeed": true
+  },
+  {
+    "domains": [
+      "target.com"
+    ],
+    "markup": "<div id=paid class=styles_pubAdWrapper__EAgua></div><div id=organic class=styles_shelf__EAgua></div>"
+  },
+  {
+    "domains": [
+      "temu.com"
+    ],
+    "markup": "<div class=autoFitGoodsList><div id=paid><span role=text aria-label=AD></span></div><div id=organic><span role=text></span></div></div>"
+  },
+  {
+    "domains": [
+      "tiktok.com"
+    ],
+    "markup": "<div id=paid data-e2e=recommend-list-item-container><div data-e2e=ad-tag></div></div><div id=organic data-e2e=recommend-list-item-container></div>"
+  },
+  {
+    "domains": [
+      "twitch.tv"
+    ],
+    "markup": "<div id=paid data-test-selector=sda-wrapper></div><video id=organic controls></video>"
+  },
+  {
+    "domains": [
+      "walmart.com"
+    ],
+    "markup": "<div data-testid=item-stack><div id=paid data-item-id=123 data-test-id=gpt-main><div data-test-id=gpt-sponsored-tag-container></div></div><div id=organic data-item-id=456 data-test-id=gpt-main></div></div>"
+  },
+  {
+    "domains": [
+      "weather.com"
+    ],
+    "markup": "<section id=paid class=adContainer aria-label=Advertisement></section><section id=organic aria-label=Forecast></section>"
+  },
+  {
+    "domains": [
+      "x.com"
+    ],
+    "markup": "<article id=paid data-testid=tweet><div data-testid=promotedIndicator></div></article><article id=organic data-testid=tweet><span data-testid=placementTracking></span></article>"
+  },
+  {
+    "domains": [
+      "xnxx.com",
+      "xvideos.com"
+    ],
+    "markup": "<div id=paid class=thumb-ad></div><div id=organic class=thumb></div>",
+    "requiresFeed": true
+  },
+  {
+    "domains": [
+      "yahoo.com"
+    ],
+    "markup": "<div id=paid class=cls-ad-rail></div><article id=organic class=cls-card-story></article>"
+  },
+  {
+    "domains": [
+      "youtube.com"
+    ],
+    "markup": "<ytd-rich-item-renderer id=paid><ytd-ad-slot-renderer></ytd-ad-slot-renderer></ytd-rich-item-renderer><ytd-rich-item-renderer id=organic><ytd-thumbnail></ytd-thumbnail></ytd-rich-item-renderer>",
+    "origin": "www.youtube.com",
+    "tag": "www.youtube.com/youtubei/v1/player/ad_break?key=sample"
+  },
+  {
+    "domains": [
+      "adobe.com",
+      "apple.com",
+      "araplhn.org",
+      "canva.com",
+      "chaturbate.com",
+      "claude.ai",
+      "cloud.microsoft",
+      "deepseek.com",
+      "discord.com",
+      "disneyplus.com",
+      "docomo.ne.jp",
+      "erome.com",
+      "gemini.google.com",
+      "github.com",
+      "indeed.com",
+      "instructure.com",
+      "krillion.io",
+      "live.com",
+      "mercadolivre.com.br",
+      "microsoft.com",
+      "netflix.com",
+      "office.com",
+      "onlyfans.com",
+      "ozon.ru",
+      "paypal.com",
+      "pornhub.com",
+      "primevideo.com",
+      "rakuten.co.jp",
+      "samsung.com",
+      "shop.app",
+      "stripchat.com",
+      "t.me",
+      "telegram.org",
+      "usps.com",
+      "whatsapp.com",
+      "wikipedia.org",
+      "xhamster.com",
+      "xhamster46.desi",
+      "zoom.us"
+    ]
+  }
+]
