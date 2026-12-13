@@ -14,7 +14,9 @@
 				"CLANG_ENABLE_MODULES" = "YES";
 				"ENABLE_USER_SCRIPT_SANDBOXING" = "YES";
 				"MARKETING_VERSION" = "1.0";
-				"CURRENT_PROJECT_VERSION" = "1";
+				"CURRENT_PROJECT_VERSION" = "10";
+				"QUIET_BASE_ID" = "dev.tryzeus.quietsafari";
+				"QUIET_RULE_GROUP" = "$(DEVELOPMENT_TEAM).$(QUIET_BASE_ID).rules";
 				"CODE_SIGN_STYLE" = "Automatic";
 				"ENABLE_HARDENED_RUNTIME" = "YES";
 				"SWIFT_OPTIMIZATION_LEVEL" = "-Onone";
@@ -32,7 +34,9 @@
 				"CLANG_ENABLE_MODULES" = "YES";
 				"ENABLE_USER_SCRIPT_SANDBOXING" = "YES";
 				"MARKETING_VERSION" = "1.0";
-				"CURRENT_PROJECT_VERSION" = "1";
+				"CURRENT_PROJECT_VERSION" = "10";
+				"QUIET_BASE_ID" = "dev.tryzeus.quietsafari";
+				"QUIET_RULE_GROUP" = "$(DEVELOPMENT_TEAM).$(QUIET_BASE_ID).rules";
 				"CODE_SIGN_STYLE" = "Automatic";
 				"ENABLE_HARDENED_RUNTIME" = "YES";
 				"SWIFT_OPTIMIZATION_LEVEL" = "-O";
@@ -53,6 +57,30 @@
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
 			"path" = "App/QuietBrowseApp.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"AE92B1715E318943182B8273" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Extensions/Shared/RuleStore.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"43ACD08C2203C2EB4693A5AC" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/FilterUpdates.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"E94865D46012EB81682E78FE" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "text";
+			"path" = "Filters/SOURCES.md";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"BE67E2A17D04182272E52D7A" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "text.plist.xml";
+			"path" = "App/Info.plist";
 			"sourceTree" = "SOURCE_ROOT";
 		};
 		"E2B12E3935B2B14755E4E4DD" = {
@@ -102,8 +130,11 @@
 			"isa" = "PBXGroup";
 			"children" = (
 				95D2F82C024DC0F0643FA899,
+				43ACD08C2203C2EB4693A5AC,
 				E2B12E3935B2B14755E4E4DD,
 				251EDC0EB5A820646BDA4E10,
+				E94865D46012EB81682E78FE,
+				BE67E2A17D04182272E52D7A,
 				FAE297C2AF42071EB44E05F1,
 			);
 			"sourceTree" = "<group>";
@@ -113,6 +144,7 @@
 			"isa" = "PBXGroup";
 			"children" = (
 				BE0212BF3331308797317106,
+				AE92B1715E318943182B8273,
 				D1A74DB4B12D894860480275,
 				9824C60FA10D9857AB6FA2DB,
 			);
@@ -151,11 +183,16 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = BE0212BF3331308797317106;
 		};
+		"99F74613391EA7C090A7F774" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = AE92B1715E318943182B8273;
+		};
 		"02A7E14BD25ABF848B1E805A" = {
 			"isa" = "PBXSourcesBuildPhase";
 			"buildActionMask" = 2147483647;
 			"files" = (
 				54174777FF0A908F0B8F488D,
+				99F74613391EA7C090A7F774,
 			);
 			"runOnlyForDeploymentPostprocessing" = 0;
 		};
@@ -187,7 +224,7 @@
 			"isa" = "XCBuildConfiguration";
 			"buildSettings" = {
 				"PRODUCT_NAME" = "QuietBrowseAds";
-				"PRODUCT_BUNDLE_IDENTIFIER" = "com.example.quietsafari.ads";
+				"PRODUCT_BUNDLE_IDENTIFIER" = "$(QUIET_BASE_ID).ads";
 				"INFOPLIST_FILE" = "Extensions/Ads/Info.plist";
 				"GENERATE_INFOPLIST_FILE" = "NO";
 				"CODE_SIGN_ENTITLEMENTS" = "Extensions/Shared/ContentBlocker.entitlements";
@@ -208,7 +245,7 @@
 			"isa" = "XCBuildConfiguration";
 			"buildSettings" = {
 				"PRODUCT_NAME" = "QuietBrowseAds";
-				"PRODUCT_BUNDLE_IDENTIFIER" = "com.example.quietsafari.ads";
+				"PRODUCT_BUNDLE_IDENTIFIER" = "$(QUIET_BASE_ID).ads";
 				"INFOPLIST_FILE" = "Extensions/Ads/Info.plist";
 				"GENERATE_INFOPLIST_FILE" = "NO";
 				"CODE_SIGN_ENTITLEMENTS" = "Extensions/Shared/ContentBlocker.entitlements";
@@ -304,11 +341,16 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = BE0212BF3331308797317106;
 		};
+		"8CEFC715A78E1D1BE040B22D" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = AE92B1715E318943182B8273;
+		};
 		"057A1F4159A74A2A6B539A06" = {
 			"isa" = "PBXSourcesBuildPhase";
 			"buildActionMask" = 2147483647;
 			"files" = (
 				F706F7DE1E06D9299E93F12A,
+				8CEFC715A78E1D1BE040B22D,
 			);
 			"runOnlyForDeploymentPostprocessing" = 0;
 		};
@@ -340,7 +382,7 @@
 			"isa" = "XCBuildConfiguration";
 			"buildSettings" = {
 				"PRODUCT_NAME" = "QuietBrowsePrivacy";
-				"PRODUCT_BUNDLE_IDENTIFIER" = "com.example.quietsafari.privacy";
+				"PRODUCT_BUNDLE_IDENTIFIER" = "$(QUIET_BASE_ID).privacy";
 				"INFOPLIST_FILE" = "Extensions/Privacy/Info.plist";
 				"GENERATE_INFOPLIST_FILE" = "NO";
 				"CODE_SIGN_ENTITLEMENTS" = "Extensions/Shared/ContentBlocker.entitlements";
@@ -361,7 +403,7 @@
 			"isa" = "XCBuildConfiguration";
 			"buildSettings" = {
 				"PRODUCT_NAME" = "QuietBrowsePrivacy";
-				"PRODUCT_BUNDLE_IDENTIFIER" = "com.example.quietsafari.privacy";
+				"PRODUCT_BUNDLE_IDENTIFIER" = "$(QUIET_BASE_ID).privacy";
 				"INFOPLIST_FILE" = "Extensions/Privacy/Info.plist";
 				"GENERATE_INFOPLIST_FILE" = "NO";
 				"CODE_SIGN_ENTITLEMENTS" = "Extensions/Shared/ContentBlocker.entitlements";
@@ -429,11 +471,21 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = 95D2F82C024DC0F0643FA899;
 		};
+		"F165783002AC218571024729" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = AE92B1715E318943182B8273;
+		};
+		"E7FC1CBAEE7D11495C2F0592" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = 43ACD08C2203C2EB4693A5AC;
+		};
 		"6805EC6AFDAFDBE18E2FF355" = {
 			"isa" = "PBXSourcesBuildPhase";
 			"buildActionMask" = 2147483647;
 			"files" = (
 				327E4FEAF566810031C98CA7,
+				F165783002AC218571024729,
+				E7FC1CBAEE7D11495C2F0592,
 			);
 			"runOnlyForDeploymentPostprocessing" = 0;
 		};
@@ -445,12 +497,17 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = 251EDC0EB5A820646BDA4E10;
 		};
+		"9B10ABE22FAF4EA672F515E0" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = E94865D46012EB81682E78FE;
+		};
 		"2AC7AB26953A78AD46B49603" = {
 			"isa" = "PBXResourcesBuildPhase";
 			"buildActionMask" = 2147483647;
 			"files" = (
 				B7D51159C15420238FFC9D55,
 				5103B6D6C66DCD304EDC7F04,
+				9B10ABE22FAF4EA672F515E0,
 			);
 			"runOnlyForDeploymentPostprocessing" = 0;
 		};
@@ -477,9 +534,10 @@
 			"isa" = "XCBuildConfiguration";
 			"buildSettings" = {
 				"PRODUCT_NAME" = "QuietBrowse";
-				"PRODUCT_BUNDLE_IDENTIFIER" = "com.example.quietsafari";
+				"PRODUCT_BUNDLE_IDENTIFIER" = "$(QUIET_BASE_ID)";
 				"ASSETCATALOG_COMPILER_APPICON_NAME" = "AppIcon";
 				"GENERATE_INFOPLIST_FILE" = "YES";
+				"INFOPLIST_FILE" = "App/Info.plist";
 				"INFOPLIST_KEY_CFBundleDisplayName" = "QuietBrowse";
 				"INFOPLIST_KEY_LSApplicationCategoryType" = "public.app-category.utilities";
 				"CODE_SIGN_ENTITLEMENTS" = "App/QuietBrowse.entitlements";
@@ -497,9 +555,10 @@
 			"isa" = "XCBuildConfiguration";
 			"buildSettings" = {
 				"PRODUCT_NAME" = "QuietBrowse";
-				"PRODUCT_BUNDLE_IDENTIFIER" = "com.example.quietsafari";
+				"PRODUCT_BUNDLE_IDENTIFIER" = "$(QUIET_BASE_ID)";
 				"ASSETCATALOG_COMPILER_APPICON_NAME" = "AppIcon";
 				"GENERATE_INFOPLIST_FILE" = "YES";
+				"INFOPLIST_FILE" = "App/Info.plist";
 				"INFOPLIST_KEY_CFBundleDisplayName" = "QuietBrowse";
 				"INFOPLIST_KEY_LSApplicationCategoryType" = "public.app-category.utilities";
 				"CODE_SIGN_ENTITLEMENTS" = "App/QuietBrowse.entitlements";

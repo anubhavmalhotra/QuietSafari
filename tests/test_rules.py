@@ -1,3 +1,4 @@
+from functools import lru_cache
 import importlib.util
 import json
 from pathlib import Path
@@ -12,13 +13,17 @@ u = importlib.util.module_from_spec(spec); spec.loader.exec_module(u)
 def domain_matches(host, patterns):
     return any((host == p[1:] or host.endswith('.' + p[1:])) if p.startswith('*') else host == p for p in patterns)
 
+@lru_cache(maxsize=150000)
+def compiled(pattern, flags):
+    return re.compile(pattern,flags)
+
 def actions(rules, url, page='https://example.org/', resource='script', third=True):
     """Approximate matcher for regression tests, not a replacement for WebKit."""
     host = urlsplit(page).hostname
     matched = []
     for r in rules:
         t = r['trigger']; a = r['action']['type']
-        if not re.search(t['url-filter'], url, 0 if t.get('url-filter-is-case-sensitive') else re.I): continue
+        if not compiled(t['url-filter'], 0 if t.get('url-filter-is-case-sensitive') else re.I).search(url): continue
         if 'resource-type' in t and resource not in t['resource-type']: continue
         if 'if-domain' in t and not domain_matches(host,t['if-domain']): continue
         if 'unless-domain' in t and domain_matches(host,t['unless-domain']): continue
@@ -73,7 +78,7 @@ class RuleTests(unittest.TestCase):
         other = 'https://example.org/'
         banner = 'https://1.athwartwhoafat.com/player/www.yahoo.com/659/ad'
         self.assertFalse(blocked(self.ads, banner, yahoo, resource='document'))
-        self.assertFalse(blocked(self.ads, banner, other, resource='document'))
+        self.assertTrue(blocked(self.ads, banner, other, resource='document'))
         def selectors(page):
             return {action['selector'] for action in actions(self.ads, page, page, resource='document', third=False)
                     if action['type'] == 'css-display-none'}
@@ -95,6 +100,55 @@ class RuleTests(unittest.TestCase):
         self.assertFalse(blocked(rules,'https://ads.example.net/a','https://www.example.org/',resource='image'))
         for host in ('bad','mixed','unsafe'): self.assertFalse(blocked(rules,'https://'+host+'.example.net/a'))
         self.assertGreaterEqual(stats['upstream_skipped_lines'],4)
+    def test_ad_interception_and_site_safety(self):
+        for host,path,res in [('tlx.3lift.com','/header/auction','raw'),
+                              ('invstatic101.creativecdn.com','/encrypted-signals/encrypted-tag-g.js','script'),
+                              ('rp.liadm.com','/j','raw'), ('tags.srv.stackadapt.com','/events.js','script'),
+                              ('bcp.crwdcntrl.net','/6/map','raw'),
+                              ('connect.facebook.net','/fr_FR/fbevents.js','script')]:
+            self.assertTrue(any(blocked(g, 'https://'+host+path, resource=res) for g in (self.ads,self.privacy)),host)
+        for url in ('https://m.stripe.com/6','https://www.paypal.com/sdk/js','https://accounts.google.com/gsi/client',
+                    'https://challenges.cloudflare.com/turnstile/v0/api.js','https://connect.facebook.net/en_US/sdk.js',
+                    'https://www.youtube.com/youtubei/v1/player','https://www.yahoo.com/','https://login.microsoftonline.com/common/oauth2/v2.0/authorize'):
+            for g in (self.ads,self.privacy):
+                self.assertFalse(blocked(g,url),url)
+
+    def test_yahoo_feed_and_retries(self):
+        for g in (self.ads,self.privacy):
+            for kind in ('script','document','child-document','raw','media','image'):
+                self.assertFalse(blocked(g,'https://7.athwartwhoafat.com/player/www.yahoo.com/659/76/ad',
+                                         'https://www.yahoo.com/',resource=kind))
+        css={r['action'].get('selector') for r in self.ads if '*yahoo.com' in r['trigger'].get('if-domain',())}
+        self.assertTrue({'#strm li.cls-stream-ad','#strm li.yahoo-nebula-dense-native-ad',
+                         '#strm li:has(> div > [id^="taboola-stream-fp-"])'} <= css)
+        self.assertNotIn('#strm', css)
+
+    def test_cosmetic_exceptions_keep_scope(self):
+        r,_=u.compile_lists('##.ad-card',custom='shop.example.org#@#.ad-card')
+        self.assertFalse(actions(r,'https://shop.example.org/','https://shop.example.org/'))
+        self.assertTrue(actions(r,'https://news.example.org/','https://news.example.org/'))
+        r,_=u.compile_lists('foo.com,bar.com##.ad-card',custom='foo.com#@#.ad-card')
+        self.assertEqual(r[0]['trigger']['if-domain'],['*bar.com'])
+        with self.assertRaises(ValueError):u.compile_lists('##.ad-card',custom='bad#@#.ad-card')
+
+    def test_safe_filter_prefix(self):
+        rules,stats=u.compile_lists('||seed.example.org^$third-party',upstream='\n'.join(
+            ('||ad.example.org^','||ad.example.org^$third-party','||m.stripe.com^','||safe.example.net^',
+             '@@||safe.example.net^$unsupported','||bad.example.net^$popup')))
+        self.assertEqual(stats['rotating'],1)
+        self.assertTrue(blocked(rules,'https://ad.example.org/foo'))
+        self.assertFalse(blocked(rules,'https://ad.example.org/foo',third=False))
+        self.assertFalse(blocked(rules,'https://m.stripe.com/6'))
+        self.assertFalse(blocked(rules,'https://safe.example.net/a'))
+        self.assertFalse(blocked(rules,'https://bad.example.net/foo'))
+        self.assertTrue(blocked(rules,'https://bad.example.net/foo',resource='popup'))
+
+    def test_label_and_iframe_safety(self):
+        selectors = {r['action'].get('selector') for r in self.ads}
+        self.assertNotIn('.s-sponsored-label-info-icon',selectors)
+        self.assertNotIn('iframe[src*="doubleclick.net"]',selectors)
+        self.assertNotIn('iframe[src*="googlesyndication.com"]',selectors)
+
     def test_limit_and_custom_error(self):
         with self.assertRaises(ValueError): u.compile_lists('||one.example.net^\n||two.example.net^',cap=1)
         with self.assertRaises(ValueError): u.compile_lists('||one.example.net^',custom='||two.example.net^$redirect=noopjs')

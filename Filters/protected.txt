@@ -1,0 +1,22 @@
+# Avoid importing payment, authentication and anti-abuse infrastructure.
+stripe.com
+stripe.network
+stripecdn.com
+paypal.com
+paypalobjects.com
+braintreegateway.com
+braintree-api.com
+braintreepayments.com
+checkout.com
+adyen.com
+squareup.com
+squarecdn.com
+appleid.apple.com
+idmsa.apple.com
+accounts.google.com
+recaptcha.net
+hcaptcha.com
+challenges.cloudflare.com
+auth0.com
+login.microsoftonline.com
+okta.com

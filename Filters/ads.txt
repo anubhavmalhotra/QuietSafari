@@ -44,6 +44,7 @@
 ||ads.yahoo.com^$third-party
 ||adtech.yahooinc.com^$third-party
 ||adserver.yahoo.com^$third-party
+||athwartwhoafat.com^$third-party
 ! Leave Yahoo's player request intact to avoid retries. Hide its ad placement below.
 @@||athwartwhoafat.com/player/www.yahoo.com/$third-party,domain=yahoo.com
 ||bat.bing.com^$third-party
@@ -140,7 +141,18 @@
 ||audience.network^$third-party
 ! Shared domains: only explicitly advertising-related endpoints.
 ||facebook.com/tr^
-||connect.facebook.net/en_US/fbevents.js
+||connect.facebook.net/*/fbevents.js^
+||tlx.3lift.com/header/auction
+||3lift.com^$third-party
+||stackadapt.com^$third-party
+||liadm.com^$third-party
+||creativecdn.com^$third-party
+||ads.pinterest.com^$third-party
+||ads-sg.tiktok.com^$third-party
+||ads.youtube.com^$third-party
+||partnerads.ysm.yahoo.com^$third-party
+||2mdn.net^$third-party,script,image
+||doubleclick.net^$third-party,popup
 ||youtube.com/pagead/
 ||youtube.com/api/stats/ads
 ||google.com/pagead/
@@ -150,14 +162,34 @@
 ! Cosmetic seed; targeted selectors, no text matching or arbitrary broad class names.
 ##ins.adsbygoogle
 ##.google-auto-placed
-##iframe[src*="doubleclick.net"]
-##iframe[src*="googlesyndication.com"]
+##iframe[src^="https://googleads.g.doubleclick.net/"]
+##iframe[src^="https://tpc.googlesyndication.com/"]
+##iframe[src^="https://pagead2.googlesyndication.com/"]
+##iframe[id^="aswift_"][name^="aswift_"]
+##[id^="div-gpt-ad-"]
+##[id^="google_ads_frame"]
+##.trc_rbox.trc-content-sponsored
+##.taboola-ad
+##.ad-banner
+##.textads
+##.advertisement-banner
+##.ad-slot[data-ad-unit]
+##[data-ad-unit-path][data-ad-sizes]
+##[data-ad-slot][data-ad-format]
+##ins[data-revive-zoneid]
+##[id^="outbrain_widget_"]
+##[id^="taboola-below-article"]
 ##[id^="google_ads_iframe_"]
 ##[data-ad-client][data-ad-slot]
 ##.taboola-above-article
 ##.taboola-below-article
 ##.OUTBRAIN
 ##[data-widget-id^="AR_"][data-src]
+youtube.com##ytd-rich-item-renderer:has(ytd-ad-slot-renderer)
+youtube.com##ytd-promoted-video-renderer
+youtube.com##ytd-player-legacy-desktop-watch-ads-renderer
+youtube.com##ytm-promoted-video-renderer
+youtube.com##ytm-ad-slot-renderer
 youtube.com##ytd-display-ad-renderer
 youtube.com##ytd-promoted-sparkles-web-renderer
 youtube.com##ytd-promoted-sparkles-text-search-renderer
@@ -167,6 +199,11 @@ youtube.com##ytd-companion-slot-renderer
 youtube.com##ytd-banner-promo-renderer
 youtube.com##ytd-action-companion-ad-renderer
 reddit.com##shreddit-ad-post
+reddit.com##shreddit-dynamic-ad-link
+reddit.com##shreddit-comments-page-ad
+reddit.com##[data-testid="post-container"]:has([data-testid="promoted-label"])
+linkedin.com##.feed-shared-update-v2:has([data-test-id="promoted-impression"])
+x.com##article[data-testid="tweet"]:has([data-testid="placementTracking"] [data-testid="promotedIndicator"])
 reddit.com##[data-testid="ad-post"]
 reddit.com##.promotedlink
 google.com##div#tads
@@ -181,6 +218,17 @@ yahoo.com##iframe[data-is-safeframe="true"][aria-label="Advertisement"]
 yahoo.com##[id^="top_center-frontpage_"]
 yahoo.com##div.border-y.overflow-x-hidden:has(> div > [id^="top_center-frontpage_"])
 yahoo.com###conbar-content > div:has(> a[rel~="sponsored"])
+yahoo.com###conbar-content > div:has(> div > a[rel~="sponsored"])
+yahoo.com###conbar-content > div:has(> p > a[rel~="sponsored"])
+! Target individual feed rows, including late-inserted Taboola units. Keep the story list and carousel.
+yahoo.com###strm li.cls-stream-ad
+yahoo.com###strm li.yahoo-nebula-dense-native-ad
+yahoo.com###strm li:has(> div > [id^="taboola-stream-fp-"])
+yahoo.com##[id^="taboola-stream-fp-"]
 amazon.com##[data-component-type="sp-sponsored-result"]
-amazon.com##.s-sponsored-label-info-icon
+amazon.com##[data-component-type="s-search-result"]:has(.s-sponsored-label-info-icon)
+amazon.co.uk,amazon.in,amazon.ca,amazon.de,amazon.fr,amazon.it,amazon.es,amazon.co.jp,amazon.com.au##[data-component-type="sp-sponsored-result"]
+google.ca,google.com.au,google.de,google.fr,google.es,google.it,google.co.jp,google.com.br##div#tads
+google.com,google.co.uk,google.co.in##div#tadsb
+google.com,google.co.uk,google.co.in##div#bottomads
 ! Exceptions: never block the main social login, Maps, reCAPTCHA or payment domains.

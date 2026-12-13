@@ -1,0 +1,15 @@
+version = 1
+name = "QuietBrowse"
+
+[setup]
+script = ""
+
+[[actions]]
+name = "Build"
+icon = "tool"
+command = "./tools/build.sh"
+
+[[actions]]
+name = "Test"
+icon = "test"
+command = "python3 -B -m unittest discover -s tests -v && xcrun swift tools/validate.swift Extensions/Ads/blockerList.json Extensions/Privacy/blockerList.json"

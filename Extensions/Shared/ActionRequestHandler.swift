@@ -1,7 +1,7 @@
 import AppKit
 import OSLog
 
-/// Safari receives a bundled, declarative JSON ruleset. No URLs or browsing
+/// Safari receives a validated, declarative JSON ruleset. No URLs or browsing
 /// events are requested, logged, or sent anywhere by this extension.
 final class ActionRequestHandler: NSObject, NSExtensionRequestHandling {
     private let logger = Logger(
@@ -10,16 +10,18 @@ final class ActionRequestHandler: NSObject, NSExtensionRequestHandling {
     )
 
     func beginRequest(with context: NSExtensionContext) {
-        guard let url = Bundle.main.url(forResource: "blockerList", withExtension: "json"),
+        let slug = Bundle.main.bundleIdentifier?.components(separatedBy: ".").last ?? ""
+        guard let url = RuleStore.shared()?.verifiedRules(for: slug) ??
+                Bundle.main.url(forResource: "blockerList", withExtension: "json"),
               let provider = NSItemProvider(contentsOf: url) else {
-            logger.error("Could not attach bundled content-blocking rules")
+            logger.error("Could not attach content-blocking rules")
             context.cancelRequest(withError: CocoaError(.fileNoSuchFile))
             return
         }
         let item = NSExtensionItem()
         item.attachments = [provider]
         let identifier = Bundle.main.bundleIdentifier ?? "unknown"
-        logger.notice("\(identifier, privacy: .public) supplying bundled rules to Safari")
+        logger.notice("\(identifier, privacy: .public) supplying rules to Safari")
         context.completeRequest(returningItems: [item], completionHandler: nil)
     }
 }

@@ -10,7 +10,16 @@
 ||snap.licdn.com^$third-party
 ||pixel.facebook.com^$third-party
 ||facebook.com/tr^
-||connect.facebook.net/en_US/fbevents.js
+||connect.facebook.net/*/fbevents.js^
+||events.reddit.com^$third-party
+||events.redditmedia.com^$third-party
+||analytics-sg.tiktok.com^$third-party
+||trk.pinterest.com^$third-party
+||log.pinterest.com^$third-party
+||crwdcntrl.net^$third-party
+||cloudflareinsights.com^$third-party
+||static.cloudflareinsights.com/beacon.min.js
+||analytics.query.yahoo.com^$third-party
 ||pixel.quantserve.com^$third-party
 ||quantserve.com^$third-party
 ||scorecardresearch.com^$third-party

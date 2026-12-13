@@ -24,7 +24,8 @@ MAX_BYTES = 35 * 1024 * 1024
 DOMAIN_RE = re.compile(r'(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$', re.ASCII)
 HOST_RE = re.compile(r'^\|\|([a-z0-9.-]+)(.*)$', re.I | re.ASCII)
 RESOURCE = {'script':'script', 'image':'image', 'stylesheet':'style-sheet',
-            'font':'font', 'media':'media', 'xmlhttprequest':'raw'}
+            'font':'font', 'media':'media', 'xmlhttprequest':'raw',
+            'subdocument':'child-document','popup':'popup','ping':'ping'}
 SIMPLE_CSS = re.compile(r'^(?:[a-zA-Z][a-zA-Z0-9-]*)?[.#][a-zA-Z_][a-zA-Z0-9_-]{2,100}$')
 
 class Unsupported(ValueError): pass
@@ -134,17 +135,70 @@ def related_to_unsafe(host, unsafe, parents):
     parts = host.split('.')
     return any('.'.join(parts[i:]) in unsafe for i in range(len(parts)-1)) or host in parents
 
+def protected_domains():
+    return sorted(domain(d.strip()) for d in (FILTERS/'protected.txt').read_text().splitlines()
+                  if d.strip() and not d.startswith('#'))
+
+def exception_hosts(text):
+    exceptions = set()
+    for line in lines(text):
+        if line.startswith('@@||'):
+            m = HOST_RE.match(line[2:])
+            if m:
+                try: exceptions.add(domain(m[1]))
+                except Unsupported: pass
+    return exceptions
+
+def domain_parents(hosts):
+    return {'.'.join(d.split('.')[i:]) for d in hosts for i in range(1,len(d.split('.'))-1)}
+
+def prepare_cosmetics(texts):
+    exemptions = collections.defaultdict(set)
+    for label,text in texts:
+        for line in lines(text):
+            if '#@#' not in line: continue
+            scope, selector = line.split('#@#',1)
+            try:
+                if not scope or not selector: raise Unsupported('missing exception scope')
+                exemptions[selector].update(domain(d) for d in scope.split(','))
+            except Unsupported as e:
+                if label == 'custom': raise ValueError(f'Invalid cosmetic exception: {line}') from e
+                exemptions[selector].add('*')
+    return exemptions
+
+def scoped_cosmetic(line, trusted, exemptions):
+    item = cosmetic(line, trusted)
+    excluded = exemptions.get(item['action']['selector'])
+    if not excluded: return item
+    if '*' in excluded: raise Unsupported('unrepresentable cosmetic exception')
+    trigger = item['trigger']
+    if 'if-domain' not in trigger:
+        trigger['unless-domain'] = safari_domains(excluded)
+    else:
+        # Safari cannot combine if-domain with unless-domain. Drop only affected branches.
+        kept = [d for d in trigger['if-domain'] if not any(
+            host_match(d[1:], x) or host_match(x, d[1:]) for x in excluded)]
+        if not kept: raise Unsupported('fully exempt selector')
+        trigger['if-domain'] = kept
+    return item
+
+ROTATING = re.compile(r'\|\|([a-z0-9.-]+)\^(?:\$third-party)?')
 def compile_lists(seed, upstream='', custom='', allow=(), cap=CAP):
     stats = collections.Counter()
     buckets = {k: [] for k in ('network','exception','cosmetic','site')}
     unsafe = set()
-    css_excluded = set()
+    css_excluded = prepare_cosmetics([('seed',seed),('upstream',upstream),('custom',custom)])
+    protected = set(protected_domains())
+    protected_parents = domain_parents(protected)
+    exceptions = exception_hosts(upstream)
+    excluded_parents = domain_parents(exceptions)
+    rotating = set()
+    fixed_hosts = {m[1] for text in (seed,custom) for line in lines(text) if (m := ROTATING.fullmatch(line))}
+    fixed_hosts.update(exception_hosts(custom))
     # Pre-scan exceptions. For unsupported host-scoped exceptions, do not import
     # related upstream network blocks. Generic exceptions cannot be represented.
     for text in (upstream, custom):
         for line in lines(text):
-            if '#@#' in line:
-                css_excluded.add(line.split('#@#', 1)[1]); continue
             if line.startswith('@@'):
                 try: network(line)
                 except Unsupported:
@@ -152,19 +206,29 @@ def compile_lists(seed, upstream='', custom='', allow=(), cap=CAP):
                     if m:
                         try: unsafe.add(domain(m.group(1)))
                         except Unsupported: pass
-    parents = {'.'.join(d.split('.')[i:]) for d in unsafe for i in range(1,len(d.split('.'))-1)}
+    parents = domain_parents(unsafe)
     for label, text, trusted in (('seed', seed, True), ('upstream', upstream, False), ('custom', custom, True)):
         for line in lines(text):
             try:
                 if '#@#' in line: stats[label + '_skipped_cosmetic_exception'] += 1; continue
                 if '##' in line:
-                    sel = line.split('##', 1)[1]
-                    if sel in css_excluded: raise Unsupported('cosmetic exception exists')
-                    buckets['cosmetic'].append(cosmetic(line, trusted))
+                    buckets['cosmetic'].append(scoped_cosmetic(line, trusted, css_excluded))
                 else:
                     host, kind, rules = network(line)
                     if kind == 'network' and label == 'upstream' and related_to_unsafe(host, unsafe, parents):
                         raise Unsupported('related unsupported exception')
+                    if label == 'upstream' and kind == 'network':
+                        if related_to_unsafe(host, protected, protected_parents):
+                            raise Unsupported('protected service')
+                        if ROTATING.fullmatch(line):
+                            if host in fixed_hosts:
+                                stats['upstream_seed_duplicate'] += 1
+                                continue
+                            if not related_to_unsafe(host, exceptions, excluded_parents):
+                                rotating.add(host)
+                                stats['upstream_accepted_lines'] += 1
+                                continue
+                            for r in rules: r['trigger']['load-type'] = ['third-party']
                     buckets[kind].extend(rules)
                 stats[label+'_accepted_lines'] += 1
             except Unsupported as e:
@@ -173,6 +237,12 @@ def compile_lists(seed, upstream='', custom='', allow=(), cap=CAP):
                 if label == 'custom': raise ValueError(f'Unsupported custom rule {line!r}: {e}') from e
     for d in allow:
         buckets['site'].append(rule({'url-filter':'.*', 'if-domain':safari_domains([d])}, 'ignore-previous-rules'))
+    if upstream:
+        # The app refreshes only this prefix from data-only, third-party domain entries.
+        stats['rotating'] = len(rotating)
+        stats['fixed_hosts'] = sorted(fixed_hosts)
+        stats['protected'] = sorted(protected)
+        buckets['network'][:0] = [network('||'+d+'^$third-party')[2][0] for d in sorted(rotating)]
     unique, seen = [], set()
     for kind in ('network','exception','cosmetic','site'):
         for r in buckets[kind]:
@@ -235,11 +305,20 @@ def main():
                 raw = source_path.read_bytes(); text = raw.decode('utf-8-sig')
         else:
             raw, text = download(url); cache[source_path] = raw
-        if raw is not None: metadata['mode'] = 'upstream'
+        if raw is not None:
+            if not text.lstrip().startswith('[Adblock Plus') or ('! title: '+name) not in text[:500].lower():
+                raise ValueError('Unexpected filter source')
+            metadata['mode'] = 'upstream'
         rules, stats = compile_lists((FILTERS/(category+'.txt')).read_text(), text, (FILTERS/('custom-'+category+'.txt')).read_text(), allow)
+        if raw is not None:
+            version = re.search(r'^! Version: ([0-9]{12})$',text,re.M)
+            if not version or stats.get('rotating',0)<30000: raise ValueError('Incomplete feed')
+            stats['version'] = int(version[1])
         stats['source'] = {'name':name, 'url':url, 'sha256': hashlib.sha256(raw).hexdigest(), 'license':'CC BY-SA 3.0', 'attribution':'The EasyList authors'} if raw is not None else {'name':'Bundled seed only'}
         metadata['categories'][category] = stats
         outputs[ROOT/'Extensions'/category.capitalize()/'blockerList.json'] = json.dumps(rules, separators=(',',':'), ensure_ascii=True).encode()
+    if metadata['mode']=='upstream' and not all('version' in c for c in metadata['categories'].values()):
+        raise ValueError('Incomplete cache. Supply both lists or use --seed-only.')
     # Compile BOTH candidate lists before replacing either existing ruleset.
     if sys.platform == 'darwin' and not args.skip_webkit_validation:
         with tempfile.TemporaryDirectory() as d:

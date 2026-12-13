@@ -1,10 +1,16 @@
-# Filter sources and licenses
+QuietBrowse filter credits
 
-The shipped `ads.txt` and `privacy.txt` seed lists are independently authored for this project; they are not snapshots of EasyList or EasyPrivacy. `update_rules.py` can fetch and conservatively translate:
+EasyList and EasyPrivacy © The EasyList authors
+https://easylist.to/easylist/easylist.txt
+https://easylist.to/easylist/easyprivacy.txt
 
-- EasyList: https://easylist.to/easylist/easylist.txt
-- EasyPrivacy: https://easylist.to/easylist/easyprivacy.txt
+The EasyList authors publish their lists under a choice of licenses. QuietBrowse uses Creative Commons Attribution-ShareAlike 3.0 Unported for this data and the adapted Safari rule lists. Retain the attribution, modification notice, and applicable share-alike license when redistributing these adaptations.
 
-Copyright: The EasyList authors (https://easylist.to/). The lists are dual licensed GPL-3.0-or-later or Creative Commons Attribution-ShareAlike 3.0 Unported or later. This project chooses CC BY-SA 3.0 for downloaded lists and adaptations (including generated JSON containing their rules): https://creativecommons.org/licenses/by-sa/3.0/legalcode. Source: https://easylist.to/pages/licence.html. Updates retain raw files in `Filters/cache`, their hash and source URL in `App/rules-metadata.json`. Redistribution of downloaded/adapted rules must retain attribution, modification notice, and applicable share-alike licensing. The app code and independently authored seed lists are provided under MIT (see LICENSE).
+https://creativecommons.org/licenses/by-sa/3.0/
+https://easylist.to/pages/licence.html
 
-Modification: `tools/update_rules.py` translates only representable network rules, omits unsupported syntax and exceptions conservatively, deduplicates and adds explicit user site exceptions. It does not claim upstream equivalence. Each generated file includes the independent seed (plus optional upstream and custom rules), and its corresponding metadata identifies source and date. Do not treat a downloaded filter as code: only validated rules in the documented Safari JSON schema are emitted.
+Changes by TryZeus LLC
+
+The build tool converts a supported subset of the two lists to Safari JSON, omits incompatible rules, restricts broad host rules, deduplicates entries and adds independent site fixes. The app can refresh the simple third-party domain subset and overlay local site preferences. The resulting rule files are adaptations. The authors of the lists do not endorse QuietBrowse.
+
+The independent QuietBrowse code and seed filters are MIT licensed. Bundled feed revisions and SHA-256 hashes are recorded in the app's rules-metadata.json.
