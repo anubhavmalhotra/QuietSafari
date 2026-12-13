@@ -27,6 +27,18 @@ RESOURCE = {'script':'script', 'image':'image', 'stylesheet':'style-sheet',
             'font':'font', 'media':'media', 'xmlhttprequest':'raw',
             'subdocument':'child-document','popup':'popup','ping':'ping'}
 SIMPLE_CSS = re.compile(r'^(?:[a-zA-Z][a-zA-Z0-9-]*)?[.#][a-zA-Z_][a-zA-Z0-9_-]{2,100}$')
+# Require an ad-specific token boundary. "downloadBox", "threadContainer",
+# labels like "sponsored" and short names like "ads" must never qualify.
+AD_SLOT = re.compile(
+    r'(?:^|[-_])(?:ad[-_]?(?:slot|banner|container|wrapper|unit|placement|leaderboard)'
+    r'|adsense|adsbygoogle|div-gpt-ad|taboola|outbrain)(?:$|[-_0-9])', re.I | re.ASCII)
+# One compound selector, optionally with one tightly scoped :has(). Never
+# accept arbitrary CSS, links, style matches, scriptlets or selector lists.
+ATOM = (r'(?:[.#][A-Za-z_][\w-]{0,99}'
+        r'|\[(?:data-[\w-]+|aria-label|title|alt|id|class)[*^$]?="[a-zA-Z0-9_ .-]{3,100}"\])')
+COMPOUND = rf'(?:[a-zA-Z][\w-]*)?(?:{ATOM}){{1,4}}'
+SCOPED_CSS = re.compile(rf'{COMPOUND}(?::has\((?:> )?{COMPOUND}\))?', re.ASCII)
+AD_MARKER = re.compile(r'(?:^|[^a-zA-Z])ads?(?:[^a-zA-Z]|$|[A-Z])|[Aa]dvertis|[Ss]ponsor|[Pp]romoted|[Cc]riteo|[Tt]aboola|[Oo]utbrain|[Aa]d[Ss]lot')
 
 class Unsupported(ValueError): pass
 
@@ -64,6 +76,13 @@ def url_patterns(pattern):
         # A canonical HTTP(S) URL has a slash after a bare host, or a port.
         # A missing ABP separator could also match a suffix; we intentionally narrow.
         return host, [prefix + r'[/:?]']
+    # Anchor the separator to the host, then only search nested path
+    # segments. Never let a query containing a tracker URL trigger this.
+    if tail.startswith('^*/'):
+        if host in ('s3.amazonaws.com', 'amazonaws.com', 'cloudfront.net') or '*' in tail[2:]:
+            raise Unsupported('ambiguous path on shared infrastructure')
+        prefix += r'/[^?#]*'
+        tail = tail[2:]
     if not tail.startswith('/') or len(tail) > 350 or not tail.isascii():
         raise Unsupported('unsupported host suffix')
     if any(ord(c) < 32 or ord(c) == 127 for c in tail) or ' ' in tail:
@@ -85,6 +104,8 @@ def network(line):
     exception = line.startswith('@@')
     body = line[2:] if exception else line
     pattern, sep, option_string = body.partition('$')
+    if exception and '^*/' in pattern:
+        raise Unsupported('cannot narrow a wildcard exception')
     host, patterns = url_patterns(pattern)
     trigger = {}
     resource_types = []
@@ -108,6 +129,9 @@ def network(line):
         if pattern != '||' + host + '^' or trigger or resource_types:
             raise Unsupported('complex document exception')
         return host, 'site', [rule({'url-filter':'.*', 'if-domain': safari_domains([host])}, 'ignore-previous-rules')]
+    if '^*/' in pattern and not resource_types:
+        # Never turn an imported nested path into a navigation block.
+        resource_types = ['script', 'raw', 'image', 'media', 'ping', 'child-document', 'style-sheet']
     if resource_types: trigger['resource-type'] = sorted(set(resource_types))
     return host, 'exception' if exception else 'network', [rule(dict(trigger, **{'url-filter':p}), 'ignore-previous-rules' if exception else 'block') for p in patterns]
 
@@ -115,8 +139,12 @@ def cosmetic(line, trusted=False):
     scope, sel = line.split('##', 1)
     if not sel or len(sel) > 500 or any(x in sel for x in ('+js(', ':has-text(', ':xpath(', ':remove(', '\n', '\r', '{', '}')):
         raise Unsupported('advanced/invalid selector')
-    if not trusted and (not scope or not SIMPLE_CSS.fullmatch(sel)):
-        raise Unsupported('upstream cosmetic outside simple site-specific subset')
+    if not trusted:
+        if not scope:
+            if not (SIMPLE_CSS.fullmatch(sel) and AD_SLOT.search(sel[1:])):
+                raise Unsupported('not a generic ad slot')
+        elif not SIMPLE_CSS.fullmatch(sel) and not (SCOPED_CSS.fullmatch(sel) and AD_MARKER.search(sel)):
+            raise Unsupported('unsupported site selector')
     trigger = {'url-filter': '.*'}
     if scope:
         ds = scope.split(',')
@@ -166,9 +194,24 @@ def prepare_cosmetics(texts):
                 exemptions[selector].add('*')
     return exemptions
 
-def scoped_cosmetic(line, trusted, exemptions):
+def generic_exclusions(text):
+    """Honor host-wide generichide and positive domain lists, never exempt network traffic."""
+    excluded = set()
+    for line in lines(text):
+        if line.startswith('@@$generichide,domain='):
+            for host in line.split('=', 1)[1].split('|'):
+                if DOMAIN_RE.fullmatch(host): excluded.add(host)
+        elif line.startswith('@@||') and line.endswith('$generichide'):
+            # Also err on the side of keeping content for path exceptions.
+            host = re.split(r'[\^/]', line[4:].split('$', 1)[0], maxsplit=1)[0]
+            if DOMAIN_RE.fullmatch(host): excluded.add(host)
+    return excluded
+
+def scoped_cosmetic(line, trusted, exemptions, generic=()):
     item = cosmetic(line, trusted)
-    excluded = exemptions.get(item['action']['selector'])
+    excluded = exemptions.get(item['action']['selector'], set())
+    if 'if-domain' not in item['trigger'] and generic:
+        excluded = excluded.union(generic)
     if not excluded: return item
     if '*' in excluded: raise Unsupported('unrepresentable cosmetic exception')
     trigger = item['trigger']
@@ -189,6 +232,9 @@ def compile_lists(seed, upstream='', custom='', allow=(), cap=CAP):
     unsafe = set()
     css_excluded = prepare_cosmetics([('seed',seed),('upstream',upstream),('custom',custom)])
     protected = set(protected_domains())
+    generic = generic_exclusions(upstream) | protected if upstream else set()
+    grouped = collections.defaultdict(dict)
+    local_selectors = {line[2:] for text in (seed, custom) for line in lines(text) if line.startswith('##')}
     protected_parents = domain_parents(protected)
     exceptions = exception_hosts(upstream)
     excluded_parents = domain_parents(exceptions)
@@ -212,7 +258,18 @@ def compile_lists(seed, upstream='', custom='', allow=(), cap=CAP):
             try:
                 if '#@#' in line: stats[label + '_skipped_cosmetic_exception'] += 1; continue
                 if '##' in line:
-                    buckets['cosmetic'].append(scoped_cosmetic(line, trusted, css_excluded))
+                    item = scoped_cosmetic(line, trusted, css_excluded, generic)
+                    selector = item['action']['selector']
+                    if not trusted and line.startswith('##'):
+                        if selector in local_selectors:
+                            stats['upstream_seed_duplicate'] += 1
+                            continue
+                        scope = tuple(item['trigger'].get('unless-domain', []))
+                        grouped[scope][selector] = None
+                    else:
+                        if not trusted and not SIMPLE_CSS.fullmatch(selector):
+                            stats['scoped_ad_selectors'] += 1
+                        buckets['cosmetic'].append(item)
                 else:
                     host, kind, rules = network(line)
                     if kind == 'network' and label == 'upstream' and related_to_unsafe(host, unsafe, parents):
@@ -235,6 +292,15 @@ def compile_lists(seed, upstream='', custom='', allow=(), cap=CAP):
                 stats[label+'_skipped_lines'] += 1
                 if line.startswith('@@'): stats[label+'_skipped_network_exceptions'] += 1
                 if label == 'custom': raise ValueError(f'Unsupported custom rule {line!r}: {e}') from e
+    # Batch only simple class/ID selectors with *identical* exclusions.
+    # This avoids repeating hundreds of domain exclusions for each slot.
+    for scope, entries in grouped.items():
+        selectors = list(entries)
+        stats['generic_ad_selectors'] += len(selectors)
+        trigger = {'url-filter': '.*'}
+        if scope: trigger['unless-domain'] = list(scope)
+        for start in range(0, len(selectors), 32):
+            buckets['cosmetic'].append(rule(trigger, 'css-display-none', ','.join(selectors[start:start+32])))
     for d in allow:
         buckets['site'].append(rule({'url-filter':'.*', 'if-domain':safari_domains([d])}, 'ignore-previous-rules'))
     if upstream:
@@ -289,7 +355,7 @@ def write_atomic(path, content):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument('--offline', action='store_true', help='use cached lists when present; otherwise seed only')
+    mode.add_argument('--offline', action='store_true', help='require both cached feeds, without downloading')
     mode.add_argument('--seed-only', action='store_true', help='generate only independent seed/custom rules')
     parser.add_argument('--skip-webkit-validation', action='store_true', help='skip real WebKit compilation (not recommended on Mac)')
     args = parser.parse_args()
@@ -301,8 +367,9 @@ def main():
         raw = None; text = ''
         if args.seed_only: pass
         elif args.offline:
-            if source_path.exists():
-                raw = source_path.read_bytes(); text = raw.decode('utf-8-sig')
+            if not source_path.is_file():
+                raise ValueError('Missing cached feeds. Download both lists or explicitly use --seed-only.')
+            raw = source_path.read_bytes(); text = raw.decode('utf-8-sig')
         else:
             raw, text = download(url); cache[source_path] = raw
         if raw is not None:

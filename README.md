@@ -1,43 +1,72 @@
-# QuietBrowse Ad Blocker for Safari
+# QuietBrowse for Safari
 
-QuietBrowse is a free macOS ad blocker and optional tracker blocker from TryZeus LLC. Safari evaluates two native content-blocking lists on your Mac. Neither extension reads web pages or browsing history, and filtering continues after the dashboard quits.
+QuietBrowse is a free macOS content blocker from TryZeus LLC. Safari runs two native rule lists on your Mac, even after you quit the dashboard. Neither extension reads page contents or browsing history.
 
-## Using QuietBrowse
+<p align="center">
+  <img src="docs/dashboard.png" width="520" alt="QuietBrowse dashboard preview with both blockers enabled, daily checks off and local site controls">
+</p>
 
-1. Enable **QuietBrowse Ads** and optionally **QuietBrowse Privacy** in Safari → Settings → Extensions. Refresh pages that were open before activation.
-2. Use **Site rules** to pause both blockers for a domain and its subdomains, or hide a class or ID on a particular site. Use one entry per line. For example, enter `example.org##.ad-card` or `example.org###sponsor`. Paused sites take priority. If a page breaks, Safari's website settings can also turn off content blocking for that site.
-3. Use **Update now** to refresh supported third-party domain filters from EasyList and EasyPrivacy. Daily checks are optional and run while the dashboard is open. **Reload** reapplies the existing files. **Restore bundled filters** keeps site preferences and disables daily checks.
+## Get started
 
-## What is covered
+1. Open **Safari Settings** from QuietBrowse. In Safari → Settings → Extensions, enable **QuietBrowse Ads** and optionally **QuietBrowse Privacy**.
+2. Refresh any pages that were open before activation. Return to QuietBrowse to check extension status.
+3. Use **Edit rules** to adjust a site. The bundled lists work offline. Updates are optional.
 
-The Ads list targets ad networks, publisher ad slots, sponsored results, feed units and selected popups. Privacy adds analytics, tracking pixels, attribution and session replay services. The Yahoo rules hide individual feed placements and allow the specific player path that caused retries. A hidden ad can still download resources. The app does not run scripts on websites. It cannot guarantee complete removal of in-stream ads, first-party sponsored content, or all YouTube and streaming ads.
+| Control | What it does |
+| --- | --- |
+| Pause both | Bypass both QuietBrowse lists on the named site and its subdomains. |
+| Pause Ads | Turn off the Ads list, including custom hide rules. Keep Privacy available. |
+| Pause Privacy | Turn off the Privacy list. Keep Ads available. |
+| Hide items | Hide a CSS class or ID with a rule like `example.org##.ad-card` or `example.org###sponsor`. |
 
-The distribution includes generated Safari rules derived from EasyList and EasyPrivacy. See [attribution and licenses](Filters/SOURCES.md), [privacy](PRIVACY.md) and [support](SUPPORT.md). The converter covers a subset of filter syntax. Unsupported lines and exceptions are counted in [the build metadata](App/rules-metadata.json). Rule counts are not ad-removal percentages.
+Enter one domain or HTTP(S) address per line in a pause tab. QuietBrowse saves just the hostname. A pause for `example.org` includes `news.example.org`. Pausing only `news.example.org` leaves `example.org` alone. To resume, remove the line, click **Apply**, and refresh the page. Pauses take priority. The two extensions can cover some of the same requests.
 
-## Building in Codex or Terminal
+## What the filters cover
 
-Open this Git root as a local Codex project on a Mac. **Build** runs the tests, compiles both rule lists using WebKit, creates an Xcode Release build and checks the signed app and its ZIP. **Test** runs the rules suite and WebKit checks. The build script produces a local development archive under `Build/`. It never installs software, publishes code or uploads an App Store build.
+- **Ads** targets advertising networks, publisher ad slots, sponsored search and feed placements, and selected popups. It keeps the Yahoo player request available to avoid retries while hiding the placement.
+- **Privacy** targets analytics, tracking pixels, attribution services and session replay. On shared domains, specific paths can be blocked without blocking the whole site.
+- **Limits** include in-stream video ads, first-party promotions and websites that change their markup. A hidden element can still download resources. QuietBrowse runs no scripts on websites. The dashboard shows installed rule counts and extension state. It cannot count ads on your pages.
 
-Requirements include Xcode, macOS 13 or newer, Python 3.10+ and an Apple Development signing identity. The product defaults belong to TryZeus. For your own signed build supply your development team and a unique base identifier. The macOS app and its two extensions use the same team-prefixed app group.
+The generated lists adapt a subset of EasyList and EasyPrivacy. The [build metadata](App/rules-metadata.json) records feed revisions, hashes, rule counts and skipped lines. See [filter attribution and licenses](Filters/SOURCES.md), [privacy](PRIVACY.md) and [support](SUPPORT.md).
+
+## Updates and recovery
+
+**Update now** checks both feeds at easylist.to. Daily checks are off by default and run only while QuietBrowse is open. Only simple third-party domains can change through these checks. Selectors, paths and site fixes ship with app releases.
+
+Both feeds must pass validation. If nothing changed and saved files are intact, Safari does not need to reload. For a changed pair, the app compiles both lists with WebKit before switching snapshots. If Safari rejects a reload, the app attempts to reinstate and reload the previous pair.
+
+**Reload filters** reapplies the selected lists. The **…** menu next to **Update now** offers **Restore bundled filters**. Restoring turns off daily checks and keeps readable site rules. If a saved list fails verification, both extensions fall back to bundled rules on their next load. The dashboard offers a repair action.
+
+## Build and test
+
+Use Xcode and Python 3.10+ on a Mac. The deployment target is macOS 13. A fresh checkout includes both generated lists. No feed download or signing identity is needed to run the offline tests.
 
 ```sh
+./tools/test.sh
 ./tools/build.sh
+```
+
+The Codex **Test** and **Build** actions run these same commands. Build runs the suite, signs a Release build with an Apple Development identity, and verifies the app, both extensions and the local ZIP under `Build/`. It never installs or publishes the app. The default identifiers belong to TryZeus. For your own build, supply a team and a unique base ID. The app and extensions share a team-prefixed app group.
+
+```sh
 DEVELOPMENT_TEAM=YOURTEAMID ./tools/build.sh QUIET_BASE_ID=org.example.myblocker
 ```
 
-To rebuild the source lists, run the commands below in order. The update downloads both feeds, validates and compiles both candidates before writing the generated outputs. The offline option reuses the cached pair. Seed-only mode builds a smaller set without in-app domain refresh.
+The offline suite exercises the converter, compiles the unmodified lists, and checks local pages in WKWebView. The browser tests use an in-memory resource handler and substitute the URL scheme in network filters so no test request reaches an external host. They check visibility, script delivery, exceptions and per-list pauses. The Swift update suite reconstitutes domain inputs from the bundled lists and exercises validation, migration, rollback and damaged files in temporary storage.
+
+## Maintain the lists
+
+Edit local filters under `Filters/`. Regenerate both lists and check native parsing against the downloaded sources.
 
 ```sh
 python3 tools/update_rules.py
-python3 -m unittest discover -s tests -v
-./tools/test_updates.sh
-./tools/build.sh
+./tools/test_updates.sh --cached
+./tools/test.sh
 ```
 
-The Swift suite compares the refreshable domain section with the generator, tests local settings, uses WebKit to validate snapshots, simulates a partial Safari reload failure and checks recovery from damaged files. Use `./tools/test_updates.sh --online` for live feeds. The offline benchmark accepts a DuckDuckGo extension-tds.json snapshot with `python3 tools/benchmark.py path/to/extension-tds.json`. It checks synthetic third-party requests to the top 100 default-block advertising domains by prevalence. A domain can legitimately host both ads and essential services.
+- `python3 tools/update_rules.py --offline` requires both cached feeds. Use `--seed-only` explicitly for a smaller build without in-app domain refresh.
+- `./tools/test_updates.sh --online` tests the Swift downloader against live feeds.
+- `python3 tools/benchmark.py path/to/extension-tds.json` replays a [DuckDuckGo snapshot](https://github.com/duckduckgo/tracker-blocklists/tree/main/web/v6) as synthetic third-party scripts. It checks the 100 most prevalent default-block advertising domains. Root-domain matches cannot measure path rules, cosmetic coverage or page breakage.
+- `python3 tools/generate_project.py` reproduces the checked-in Xcode project.
 
-## Maintenance
-
-- Build-time changes to cosmetic rules, paths, exception logic and protected services ship with app releases. Edit the local filters in Filters/ and regenerate. The project generator is tools/generate_project.py.
-- In-app refresh accepts only simple network domains for a third-party-only section. It checks source, revision, size and domain syntax. Both lists must compile before the app switches the shared snapshot. It attempts to reinstate and reload the previous pair on failure.
-- Check scrolling, login, checkout and playback in Safari before release. On Yahoo check feed ads, preserved stories and absence of repeated navigations or failed player requests. Test at least one cold start, a second refresh and recovery with the blocker turned off for the site.
+Before release, test real Safari activation, a cold start, repeat refreshes, scrolling, login, checkout and playback. On Yahoo check that stories remain visible and the player avoids repeated requests. Verify that a site pause restores the affected content.

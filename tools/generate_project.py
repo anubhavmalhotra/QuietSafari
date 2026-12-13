@@ -29,9 +29,10 @@ def configs(name,settings):
     return add(name+'ConfigList','XCConfigurationList',buildConfigurations=refs,defaultConfigurationIsVisible=0,defaultConfigurationName='Release')
 def group(name,children,display=None):
     return add(name,'PBXGroup',children=children,sourceTree='<group>',**({'name':display} if display else {}))
-common={'SDKROOT':'macosx','MACOSX_DEPLOYMENT_TARGET':'13.0','SWIFT_VERSION':'5.0','CLANG_ENABLE_MODULES':'YES','ENABLE_USER_SCRIPT_SANDBOXING':'YES','MARKETING_VERSION':'1.0','CURRENT_PROJECT_VERSION':'11','QUIET_BASE_ID':'dev.tryzeus.quietsafari','QUIET_RULE_GROUP':'$(DEVELOPMENT_TEAM).$(QUIET_BASE_ID).rules','CODE_SIGN_STYLE':'Automatic','ENABLE_HARDENED_RUNTIME':'YES'}
+common={'SDKROOT':'macosx','MACOSX_DEPLOYMENT_TARGET':'13.0','SWIFT_VERSION':'5.0','CLANG_ENABLE_MODULES':'YES','ENABLE_USER_SCRIPT_SANDBOXING':'YES','MARKETING_VERSION':'1.0','CURRENT_PROJECT_VERSION':'12','QUIET_BASE_ID':'dev.tryzeus.quietsafari','QUIET_RULE_GROUP':'$(DEVELOPMENT_TEAM).$(QUIET_BASE_ID).rules','CODE_SIGN_STYLE':'Automatic','ENABLE_HARDENED_RUNTIME':'YES'}
 project_config=configs('Project',common)
 app_swift=file('AppSwift','App/QuietBrowseApp.swift','sourcecode.swift')
+dashboard=file('Dashboard','App/Dashboard.swift','sourcecode.swift')
 store=file('RuleStore','Extensions/Shared/RuleStore.swift','sourcecode.swift')
 updates=file('FilterUpdates','App/FilterUpdates.swift','sourcecode.swift')
 notices=file('Notices','Filters/SOURCES.md','text')
@@ -43,7 +44,7 @@ handler=file('Handler','Extensions/Shared/ActionRequestHandler.swift','sourcecod
 ext_ent=file('ExtEnt','Extensions/Shared/ContentBlocker.entitlements','text.plist.entitlements')
 appkit=file('AppKit','System/Library/Frameworks/AppKit.framework','wrapper.framework','SDKROOT')
 app_prod=product('AppProduct','QuietBrowse.app','wrapper.application')
-app_group=group('AppGroup',[app_swift,updates,app_assets,metadata,notices,app_info,app_ent],'App')
+app_group=group('AppGroup',[app_swift,dashboard,updates,app_assets,metadata,notices,app_info,app_ent],'App')
 shared_group=group('SharedGroup',[handler,store,ext_ent,appkit],'Shared')
 ext_groups=[shared_group]; products=[app_prod]; targets=[]; embed=[]; dependencies=[]
 for title,slug in [('Ads','ads'),('Privacy','privacy')]:
@@ -61,7 +62,7 @@ for title,slug in [('Ads','ads'),('Privacy','privacy')]:
     proxy=add(title+'Proxy','PBXContainerItemProxy',containerPortal=ref('Project'),proxyType=1,remoteGlobalIDString=target,remoteInfo=name)
     dependencies.append(add(title+'Dependency','PBXTargetDependency',target=target,targetProxy=proxy))
     embed.append(bfile(title+'Embed',prod,{'ATTRIBUTES':['RemoveHeadersOnCopy','CodeSignOnCopy']}))
-app_sources=phase('AppSources','PBXSourcesBuildPhase',[bfile('AppSwiftBuild',app_swift),bfile('StoreBuild',store),bfile('UpdatesBuild',updates)])
+app_sources=phase('AppSources','PBXSourcesBuildPhase',[bfile('AppSwiftBuild',app_swift),bfile('DashboardBuild',dashboard),bfile('StoreBuild',store),bfile('UpdatesBuild',updates)])
 app_resources=phase('AppResources','PBXResourcesBuildPhase',[bfile('AppAssetsBuild',app_assets),bfile('MetadataBuild',metadata),bfile('NoticeBuild',notices)])
 app_frameworks=phase('AppFrameworks','PBXFrameworksBuildPhase',[])
 app_embed=phase('AppEmbed','PBXCopyFilesBuildPhase',embed,dstPath='',dstSubfolderSpec=13,name='Embed App Extensions')

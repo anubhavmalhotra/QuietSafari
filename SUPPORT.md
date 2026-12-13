@@ -1,11 +1,19 @@
-# QuietBrowse Ad Blocker support
+# QuietBrowse support
 
-Open Safari → Settings → Extensions, then enable **QuietBrowse Ads**. You can also enable **QuietBrowse Privacy** to block common tracking requests. Reload any tabs you already have open. Safari keeps filtering after you quit QuietBrowse.
+Open Safari → Settings → Extensions and enable **QuietBrowse Ads**. You can also enable **QuietBrowse Privacy** for additional tracking protection. Reload any tabs you already had open. Safari keeps filtering after you quit QuietBrowse.
 
-If a page stops working, open Safari → Settings for This Website and turn off **Enable content blockers** for that site, then reload. You can re-enable blockers from the same menu.
+## A page stopped working
 
-For help from TryZeus LLC, email [help@tryzeus.app](mailto:help@tryzeus.app). For a public bug report, [open a GitHub issue](https://github.com/anubhavmalhotra/QuietSafari/issues). Include your macOS and Safari versions, the affected page, and which QuietBrowse extensions were enabled. Share private details by email.
+1. Open **Edit rules** in QuietBrowse. Try **Pause Privacy** for a sign-in or checkout problem. Try **Pause Ads** for a missing page element.
+2. Paste the page address on its own line. Only the hostname is saved, and the pause also covers its subdomains. Choose **Apply**, then refresh the page.
+3. If needed, use **Pause both**. To resume, remove the domain from the relevant tabs and apply again. You can also disable content blockers in Safari’s settings for the website.
+
+## A filter update caused problems
+
+Try **Reload filters**. To return to the lists shipped with the app, open **…** beside **Update now** and choose **Restore bundled filters**. If QuietBrowse reports damaged files, use the visible **Restore** button. This turns off daily checks and preserves readable site rules. If the settings file itself cannot be read, the app warns you before replacing it.
+
+## Contact support
+
+Email [help@tryzeus.app](mailto:help@tryzeus.app) or [open a public issue](https://github.com/anubhavmalhotra/QuietSafari/issues). Include your macOS and Safari versions, the public page URL without private parameters, which extensions were enabled and whether the issue appears after scrolling. Never send cookies or account details.
 
 [Read the QuietBrowse privacy policy](PRIVACY.md).
-
-In build 10 or later, open **Site rules** to pause QuietBrowse for one site. Use **Restore bundled filters** if a domain refresh causes problems. This keeps your site rules and turns off daily checks. To report an ad, include the public page URL without private parameters, your Safari version and whether the issue appears after scrolling. Never send cookies or account details.

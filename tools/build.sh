@@ -6,8 +6,7 @@ cd "$(dirname "$0")/.."
 scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
 export CLANG_MODULE_CACHE_PATH="$scratch/cache"
-python3 -B -m unittest discover -s tests -v
-xcrun swift tools/validate.swift Extensions/Ads/blockerList.json Extensions/Privacy/blockerList.json
+./tools/test.sh
 xcodebuild -quiet -project QuietBrowse.xcodeproj -scheme QuietBrowse -configuration Release \
   -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath "$scratch/Derived" \
   DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM" CODE_SIGN_STYLE=Automatic "$@" build

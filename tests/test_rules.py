@@ -172,6 +172,62 @@ class RuleTests(unittest.TestCase):
     def test_limit_and_custom_error(self):
         with self.assertRaises(ValueError): u.compile_lists('||one.example.net^\n||two.example.net^',cap=1)
         with self.assertRaises(ValueError): u.compile_lists('||one.example.net^',custom='||two.example.net^$redirect=noopjs')
+
+    def test_generic_slots_honor_site_and_selector_exceptions(self):
+        rules, stats = u.compile_lists('##ins.adsbygoogle', upstream='\n'.join([
+            '##.ad-slot', '##.ad-unit', '##.ad-banner', '##.threadContainer', '##.downloadBox',
+            '##.ads', '##.sponsored', '##.ad-slot,body', '##.ad-slot:has(article)',
+            'shop.example#@#.ad-slot', '@@||docs.example^$generichide',
+            '@@$generichide,domain=app.example|demo.example', 'docs.example##.local-ad']))
+        self.assertEqual(stats['generic_ad_selectors'], 3)
+        def visible_rules(host):
+            url = 'https://' + host + '/'
+            return {s for item in actions(rules, url, url, 'document', False)
+                    for s in item['selector'].split(',')}
+        self.assertEqual(visible_rules('news.example'), {'ins.adsbygoogle', '.ad-slot', '.ad-unit', '.ad-banner'})
+        self.assertEqual(visible_rules('m.shop.example'), {'ins.adsbygoogle', '.ad-unit', '.ad-banner'})
+        self.assertEqual(visible_rules('docs.example'), {'.local-ad'})
+        for host in ('demo.example', 'www.app.example', 'js.stripe.com'):
+            self.assertEqual(visible_rules(host), set())
+
+    def test_scoped_sponsored_cards_and_rejected_syntax(self):
+        card = '[data-component="product-tile"]:has([data-testid="sponsored-tag"])'
+        rules, _ = u.compile_lists('', upstream='\n'.join([
+            'shop.example,shop.test##'+card, 'shop.test#@#'+card, '##'+card,
+            'shop.example##.card:has(.sponsored,body)', 'shop.example##+js(ads)',
+            'shop.example##.card:has-text(Ad)', 'shop.example##.card { color:red }',
+            'shop.example##[href*="ads"]', 'shop.example##[data-x="ordinary"]']))
+        self.assertEqual(len(rules), 1)
+        self.assertEqual(rules[0]['trigger']['if-domain'], ['*shop.example'])
+        self.assertEqual(rules[0]['action']['selector'], card)
+
+    def test_nested_paths_and_essential_services(self):
+        rules, _ = u.compile_lists('||seed.example^', upstream='\n'.join([
+            '||cdn.example^*/tracker.js^$script,third-party', '||bad.example^*/track',
+            '@@||bad.example^*/track$third-party', '||s3.amazonaws.com^*/secure.js',
+            '||awswaf.com^*/telemetry', '||afterpay.com^*/v1/event', '||blog.example^*/ads/']))
+        target = 'https://a.cdn.example/a/b/tracker.js?v=2'
+        self.assertTrue(blocked(rules, target))
+        self.assertFalse(blocked(rules, target, third=False))
+        self.assertFalse(blocked(rules, target, resource='image'))
+        self.assertFalse(blocked(rules, 'https://blog.example/posts/ads/example', resource='document'))
+        for url in ('https://cdn.example/search?q=/tracker.js', 'https://cdn.example/abc/tracker.jsx',
+                    'https://cdn.example.invalid/a/tracker.js', 'https://bad.example/a/track',
+                    'https://s3.amazonaws.com/bucket/secure.js', 'https://awswaf.com/a/telemetry',
+                    'https://secure.afterpay.com/checkout/v1/event'):
+            self.assertFalse(blocked(rules, url), url)
+
+    def test_shipped_nested_paths(self):
+        if json.loads((ROOT/'App/rules-metadata.json').read_text())['mode'] == 'seed':
+            self.skipTest('No upstream paths in a seed-only build')
+        for group, url, kind in [(self.privacy, 'https://cdn.attn.tv/shop/dtag.js', 'script'),
+                                 (self.privacy, 'https://www.bing.com/result/GLinkPingPost.aspx', 'ping'),
+                                 (self.ads, 'https://example.beehiiv.com/api/ad_network/slot', 'raw')]:
+            self.assertTrue(blocked(group, url, resource=kind), url)
+        for group in (self.ads, self.privacy):
+            for url in ('https://www.bing.com/search?q=ads', 'https://www.reddit.com/comments/1',
+                        'https://example.beehiiv.com/api/articles/1', 'https://www.yahoo.com/news/'):
+                self.assertFalse(blocked(group, url, resource='document', third=False), url)
     def test_deduplication(self):
         rules,_ = u.compile_lists('||ads.example.net^\n||ads.example.net^')
         self.assertEqual(len(rules),1)

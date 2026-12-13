@@ -6,6 +6,21 @@ import CryptoKit
 struct SiteRules: Codable, Equatable, Sendable {
     var paused = [String]()
     var hidden = [String]()
+    var adsPaused = [String]()
+    var privacyPaused = [String]()
+
+    var pausedCount: Int { Set(paused + adsPaused + privacyPaused).count }
+}
+
+extension SiteRules {
+    // Builds through 11 only stored "paused" and "hidden".
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        paused = try fields.decode([String].self, forKey: .paused)
+        hidden = try fields.decode([String].self, forKey: .hidden)
+        adsPaused = try fields.decodeIfPresent([String].self, forKey: .adsPaused) ?? []
+        privacyPaused = try fields.decodeIfPresent([String].self, forKey: .privacyPaused) ?? []
+    }
 }
 
 struct RuleSnapshot: Codable, Sendable {
@@ -49,12 +64,24 @@ struct RuleStore: Sendable {
         }
     }
 
+    // Check the same generation for both lists, including when one file
+    // was damaged. Never serve a mixed pair of custom and bundled filters.
+    func intact(_ snapshot: RuleSnapshot, includingFeeds: Bool = false) -> Bool {
+        func matches(_ name: String, _ digest: String) -> Bool {
+            let file = folder(snapshot.id).appendingPathComponent(name)
+            guard let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return false }
+            return Self.digest(data) == digest
+        }
+        return ["ads", "privacy"].allSatisfy { slug in
+            guard let list = snapshot.lists[slug] else { return false }
+            return matches(slug + ".json", list.digest) &&
+                (!includingFeeds || matches(slug + ".hosts", list.hostsDigest))
+        }
+    }
+
     func verifiedRules(for slug: String) -> URL? {
-        guard let current = active, current.build == build,
-              let expected = current.lists[slug] else { return nil }
-        let file = folder(current.id).appendingPathComponent(slug + ".json")
-        guard let data = try? Data(contentsOf: file, options: .mappedIfSafe),
-              Self.digest(data) == expected.digest else { return nil }
-        return file
+        guard ["ads", "privacy"].contains(slug), let current = active,
+              current.build == build, intact(current) else { return nil }
+        return folder(current.id).appendingPathComponent(slug + ".json")
     }
 }

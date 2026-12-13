@@ -3,7 +3,10 @@ import WebKit
 
 struct RuleMetadata: Decodable, Sendable {
     struct Category: Decodable, Sendable {
-        struct Source: Decodable, Sendable { let name: String }
+        struct Source: Decodable, Sendable {
+            let name: String
+            let sha256: String?
+        }
         let rules: Int
         let source: Source
         let version: Int?
@@ -35,26 +38,49 @@ extension SiteRules {
             part.utf8.allSatisfy { (97...122).contains($0) || (48...57).contains($0) || $0 == 45 }
         }
     }
-    static func parse(paused: String, hidden: String) throws -> Self {
-        func lines(_ input: String) -> [String] {
-            input.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    static func parse(paused: String, hidden: String, adsPaused: String = "",
+                      privacyPaused: String = "", allowURLs: Bool = false) throws -> Self {
+        func domains(_ input: String, _ label: String) throws -> [String] {
+            var result = Set<String>()
+            for (index, raw) in input.components(separatedBy: "\n").enumerated() {
+                var host = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                if host.isEmpty { continue }
+                // Only the editor accepts pasted addresses. Revalidate the
+                // normalized host, and never put a path or query into a snapshot.
+                if allowURLs, host.hasPrefix("https://") || host.hasPrefix("http://"),
+                   let url = URL(string: host), url.user == nil, url.password == nil, let name = url.host {
+                    host = name
+                }
+                guard validHost(host) else {
+                    throw UpdateError("\(label), line \(index + 1) needs a domain such as example.org.")
+                }
+                result.insert(host)
+            }
+            return result.sorted()
         }
-        let hosts = Set(lines(paused).map { $0.lowercased() })
-        let selectors = Set(lines(hidden).map { item -> String in
-            guard let split = item.range(of: "##") else { return item }
-            return item[..<split.lowerBound].lowercased() + String(item[split.lowerBound...])
-        })
-        guard hosts.count <= 250, selectors.count <= 250,
-              hosts.allSatisfy(validHost) else {
-            throw UpdateError("Enter up to 250 domains, one per line, without https:// or paths.")
+        let both = try domains(paused, "Both blockers")
+        let ads = try domains(adsPaused, "Ads")
+        let privacy = try domains(privacyPaused, "Privacy")
+        guard both.count + ads.count + privacy.count <= 250 else {
+            throw UpdateError("Use up to 250 pauses across all three lists.")
         }
-        for item in selectors {
+        var selectors = Set<String>()
+        for (index, raw) in hidden.components(separatedBy: "\n").enumerated() {
+            let item = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            if item.isEmpty { continue }
             let parts = item.components(separatedBy: "##")
-            guard parts.count == 2, validHost(parts[0]),
+            guard parts.count == 2, validHost(parts[0].lowercased()),
                   parts[1].range(of: #"^[.#][A-Za-z_][A-Za-z0-9_-]{0,99}$"#, options: .regularExpression) != nil
-            else { throw UpdateError("Use one rule per line, such as example.org##.ad-card or example.org###sponsor.") }
+            else { throw UpdateError("Hide items, line \(index + 1) needs a class or ID, such as example.org##.ad-card.") }
+            selectors.insert(parts[0].lowercased() + "##" + parts[1])
         }
-        return Self(paused: hosts.sorted(), hidden: selectors.sorted())
+        guard selectors.count <= 250 else { throw UpdateError("Use up to 250 hidden items.") }
+        return Self(paused: both, hidden: selectors.sorted(), adsPaused: ads, privacyPaused: privacy)
+    }
+
+    func validated() throws -> Self {
+        try Self.parse(paused: paused.joined(separator: "\n"), hidden: hidden.joined(separator: "\n"),
+                       adsPaused: adsPaused.joined(separator: "\n"), privacyPaused: privacyPaused.joined(separator: "\n"))
     }
 
     func overlay(ads: Bool) -> [[String: Any]] {
@@ -67,6 +93,7 @@ extension SiteRules {
                                "action": ["type": "css-display-none", "selector": parts[1]]])
             }
         }
+        let paused = Set(self.paused + (ads ? adsPaused : privacyPaused)).sorted()
         if !paused.isEmpty {
             result.append(["trigger": ["url-filter": ".*", "if-domain": paused.map { "*" + $0 }] as [String: Any],
                            "action": ["type": "ignore-previous-rules"]])
@@ -83,15 +110,16 @@ struct DomainFeed: Codable, Sendable {
     // actions, selectors, arbitrary patterns or remotely supplied exceptions.
     static func parse(_ data: Data, category: RuleMetadata.Category, previous: Int) throws -> Self {
         guard let count = category.rotating, count > 0,
-              let body = String(data: data, encoding: .utf8),
-              body.hasPrefix("[Adblock Plus"), data.count <= 16_000_000 else {
+              data.count <= 16_000_000, let body = String(data: data, encoding: .utf8),
+              body.hasPrefix("[Adblock Plus") else {
             throw UpdateError("Unrecognized domain list.")
         }
         let lines = body.split(whereSeparator: \.isNewline)
         let header = lines.prefix(12)
         guard header.contains(where: { $0.lowercased() == "! title: " + category.source.name }),
               let stamp = header.first(where: { $0.hasPrefix("! Version: ") })?.dropFirst(11),
-              stamp.count == 12, let version = Int(stamp), version >= previous else {
+              stamp.utf8.count == 12, stamp.utf8.allSatisfy({ (48...57).contains($0) }),
+              let version = Int(stamp), version >= previous else {
             throw UpdateError("The list is older than the installed version or has the wrong title.")
         }
         let fixed = Set(category.fixed_hosts ?? [])
@@ -179,7 +207,42 @@ struct FilterManager: Sendable {
         return Self(store: store, metadata: metadata, bundles: urls)
     }
 
-    func prepare(sites: SiteRules, mode: FilterMode, sources: [String: Data] = [:]) async throws -> RuleSnapshot {
+    func refresh(sites: SiteRules, sources: [String: Data]? = nil) async throws -> RuleSnapshot? {
+        let data: [String: Data]
+        if let sources { data = sources }
+        else {
+            async let ads = FeedDownload().get("ads")
+            async let privacy = FeedDownload().get("privacy")
+            data = try await ["ads": ads, "privacy": privacy]
+        }
+        try Task.checkCancellation()
+        let current = store.active
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        var feeds = [String: Data]()
+        var unchanged = sites == (current?.sites ?? SiteRules())
+        for slug in ["ads", "privacy"] {
+            guard let source = data[slug], let category = metadata.categories[slug] else {
+                throw UpdateError("Missing filter source.")
+            }
+            let old = current?.lists[slug]
+            let minimum = max(category.version ?? 0, old?.version ?? 0)
+            let feed = try DomainFeed.parse(source, category: category, previous: minimum)
+            let encoded = try encoder.encode(feed)
+            feeds[slug] = encoded
+            let bundled = old == nil || old?.hostsDigest == RuleStore.digest(Data())
+            let same = bundled ? RuleStore.digest(source) == category.source.sha256
+                               : RuleStore.digest(encoded) == old?.hostsDigest
+            unchanged = unchanged && same
+        }
+        // Never skip a repair, even if the feed itself is unchanged.
+        if unchanged, current.map({ $0.build == store.build && store.intact($0, includingFeeds: true) }) ?? true {
+            return nil
+        }
+        return try await prepare(sites: sites, mode: .refresh, feeds: feeds)
+    }
+
+    func prepare(sites: SiteRules, mode: FilterMode, feeds: [String: Data] = [:]) async throws -> RuleSnapshot {
         let id = UUID()
         let target = store.folder(id)
         try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
@@ -187,7 +250,7 @@ struct FilterManager: Sendable {
         defer { if !complete { try? FileManager.default.removeItem(at: target) } }
         let previous = store.active
         var lists = [String: RuleSnapshot.List]()
-        let checked = try SiteRules.parse(paused: sites.paused.joined(separator: "\n"), hidden: sites.hidden.joined(separator: "\n"))
+        let checked = try sites.validated()
         for slug in ["ads","privacy"] {
             try Task.checkCancellation()
             guard let base = bundles[slug], let category = metadata.categories[slug],
@@ -199,11 +262,8 @@ struct FilterManager: Sendable {
             var hostsData = Data()
             let hostsName = slug + ".hosts"
             if mode == .refresh {
-                let source: Data
-                if let value = sources[slug] { source = value }
-                else { source = try await FeedDownload().get(slug) }
-                let feed = try DomainFeed.parse(source, category: category, previous: max(minimum, old?.version ?? 0))
-                hostsData = try JSONEncoder().encode(feed)
+                guard let feed = feeds[slug] else { throw UpdateError("Missing validated feed.") }
+                hostsData = feed
             } else if mode == .settings, let previous, let old {
                 hostsData = try Data(contentsOf: store.folder(previous.id).appendingPathComponent(hostsName))
                 guard RuleStore.digest(hostsData) == old.hostsDigest else { throw UpdateError("Use Restore bundled filters to repair saved data.") }
@@ -223,6 +283,10 @@ struct FilterManager: Sendable {
         }
         complete = true
         return RuleSnapshot(id: id, build: store.build, sites: checked, lists: lists)
+    }
+
+    func verified(_ candidate: RuleSnapshot) async -> Bool {
+        store.intact(candidate, includingFeeds: true)
     }
 
     @MainActor
@@ -250,6 +314,7 @@ struct FilterManager: Sendable {
         let directory = store.folder(candidate.id)
         do {
             try await validate(candidate)
+            guard await verified(candidate) else { throw UpdateError("Filter files changed during validation.") }
             try Task.checkCancellation()
             try store.select(candidate)
         } catch {

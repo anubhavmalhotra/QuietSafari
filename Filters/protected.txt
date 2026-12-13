@@ -20,3 +20,12 @@ challenges.cloudflare.com
 auth0.com
 login.microsoftonline.com
 okta.com
+# Checkout, device verification and challenge scripts on shared storefronts.
+afterpay.com
+amazonpay.com
+payments-amazon.com
+paddle.com
+klarna.com
+awswaf.com
+nofraud.com
+citi.com
