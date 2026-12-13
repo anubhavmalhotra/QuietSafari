@@ -11,10 +11,12 @@ struct RuleMetadata: Decodable, Sendable {
         let source: Source
         let version: Int?
         let rotating: Int?
+        let rotating_end: Int?
+        let rules_sha256: String
         let protected: [String]?
         let fixed_hosts: [String]?
     }
-    let generated_at: String
+    let webkit_validated: Bool
     let categories: [String: Category]
 
     static func load() -> Self? {
@@ -102,7 +104,7 @@ extension SiteRules {
     }
 }
 
-struct DomainFeed: Codable, Sendable {
+struct DomainFeed: Sendable {
     let version: Int
     let hosts: [String]
 
@@ -110,7 +112,7 @@ struct DomainFeed: Codable, Sendable {
     // actions, selectors, arbitrary patterns or remotely supplied exceptions.
     static func parse(_ data: Data, category: RuleMetadata.Category, previous: Int) throws -> Self {
         guard let count = category.rotating, count > 0,
-              data.count <= 16_000_000, let body = String(data: data, encoding: .utf8),
+              data.count <= LocalLists.maxBytes, let body = String(data: data, encoding: .utf8),
               body.hasPrefix("[Adblock Plus") else {
             throw UpdateError("Unrecognized domain list.")
         }
@@ -148,43 +150,56 @@ struct DomainFeed: Codable, Sendable {
         }
         return DomainFeed(version: version, hosts: result)
     }
-    var rules: [[String: Any]] {
-        hosts.map { host in
-            let literal = host.replacingOccurrences(of: ".", with: "\\.")
-            let pattern = #"^https?://([a-z0-9-]+\.)*"# + literal + "[/:?]"
-            return ["trigger": ["url-filter": pattern, "load-type": ["third-party"]] as [String: Any],
-                    "action": ["type": "block"]]
+    // Match the generator byte for byte. Only validated ASCII DNS names
+    // can enter the fixed JSON pattern. A dot needs escaping in JSON and regex.
+    func prefix() throws -> Data {
+        let start = #"{"trigger":{"load-type":["third-party"],"url-filter":"^https?://([a-z0-9-]+\\.)*"#.utf8
+        let end = #"[/:?]"},"action":{"type":"block"}}"#.utf8
+        var bytes = [UInt8]()
+        bytes.reserveCapacity(hosts.count * 140)
+        bytes.append(91) // [
+        for (index, host) in hosts.enumerated() {
+            guard SiteRules.validHost(host) else { throw UpdateError("Invalid domain in filter list.") }
+            if index != 0 { bytes.append(44) }
+            bytes.append(contentsOf: start)
+            for byte in host.utf8 {
+                if byte == 46 { bytes.append(92); bytes.append(92) }
+                bytes.append(byte)
+            }
+            bytes.append(contentsOf: end)
         }
+        return Data(bytes)
     }
 }
 
-final class FeedDownload: NSObject, URLSessionTaskDelegate {
-    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
-        completionHandler(nil)
-    }
-    func get(_ slug: String) async throws -> Data {
-        let name = slug == "ads" ? "easylist" : "easyprivacy"
-        let url = URL(string: "https://easylist.to/easylist/\(name).txt")!
-        let config = URLSessionConfiguration.ephemeral
-        config.httpCookieStorage = nil
-        config.urlCredentialStorage = nil
-        config.urlCache = nil
-        config.timeoutIntervalForResource = 75
-        let session = URLSession(configuration: config, delegate: self, delegateQueue: nil)
-        defer { session.invalidateAndCancel() }
-        let (bytes, response) = try await session.bytes(from: url)
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200,
-              http.url == url, http.expectedContentLength <= 16_000_000 else {
-            throw UpdateError("The filter source is unavailable.")
+// Read only two explicitly selected files. No URLs, file bookmarks or
+// imported source text are stored. Only validated domain names survive.
+enum LocalLists {
+    static let maxBytes = 16_000_000
+
+    static func read(_ files: [URL]) throws -> [String: Data] {
+        let names = ["easylist.txt": "ads", "easyprivacy.txt": "privacy"]
+        let selectionError = UpdateError("Select both easylist.txt and easyprivacy.txt together.")
+        guard files.count == 2 else { throw selectionError }
+        var inputs = [String: Data]()
+        for file in files {
+            guard file.isFileURL, let slug = names[file.lastPathComponent.lowercased()],
+                  inputs[slug] == nil else { throw selectionError }
+            let access = file.startAccessingSecurityScopedResource()
+            defer { if access { file.stopAccessingSecurityScopedResource() } }
+            guard let info = try? file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+                  info.isRegularFile == true, info.isSymbolicLink != true,
+                  let handle = try? FileHandle(forReadingFrom: file) else {
+                throw UpdateError("Choose two readable, local text files.")
+            }
+            defer { try? handle.close() }
+            guard let data = try? handle.read(upToCount: maxBytes + 1),
+                  !data.isEmpty, data.count <= maxBytes else {
+                throw UpdateError("Each filter file must be readable and no larger than 16 MB.")
+            }
+            inputs[slug] = data
         }
-        var data = Data()
-        data.reserveCapacity(3_000_000)
-        for try await byte in bytes {
-            guard data.count < 16_000_000 else { throw UpdateError("List too large.") }
-            data.append(byte)
-        }
-        return data
+        return inputs
     }
 }
 
@@ -207,42 +222,37 @@ struct FilterManager: Sendable {
         return Self(store: store, metadata: metadata, bundles: urls)
     }
 
-    func refresh(sites: SiteRules, sources: [String: Data]? = nil) async throws -> RuleSnapshot? {
-        let data: [String: Data]
-        if let sources { data = sources }
-        else {
-            async let ads = FeedDownload().get("ads")
-            async let privacy = FeedDownload().get("privacy")
-            data = try await ["ads": ads, "privacy": privacy]
-        }
+    func importLists(sites: SiteRules, files: [URL]) async throws -> RuleSnapshot? {
+        try await refresh(sites: sites, sources: LocalLists.read(files))
+    }
+
+    func refresh(sites: SiteRules, sources data: [String: Data]) async throws -> RuleSnapshot? {
         try Task.checkCancellation()
         let current = store.active
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = .sortedKeys
-        var feeds = [String: Data]()
-        var unchanged = sites == (current?.sites ?? SiteRules())
+        var feeds = [String: DomainFeed]()
         for slug in ["ads", "privacy"] {
             guard let source = data[slug], let category = metadata.categories[slug] else {
                 throw UpdateError("Missing filter source.")
             }
-            let old = current?.lists[slug]
-            let minimum = max(category.version ?? 0, old?.version ?? 0)
-            let feed = try DomainFeed.parse(source, category: category, previous: minimum)
-            let encoded = try encoder.encode(feed)
-            feeds[slug] = encoded
-            let bundled = old == nil || old?.hostsDigest == RuleStore.digest(Data())
-            let same = bundled ? RuleStore.digest(source) == category.source.sha256
-                               : RuleStore.digest(encoded) == old?.hostsDigest
-            unchanged = unchanged && same
+            let minimum = max(category.version ?? 0, current?.lists[slug]?.version ?? 0)
+            feeds[slug] = try DomainFeed.parse(source, category: category, previous: minimum)
         }
-        // Never skip a repair, even if the feed itself is unchanged.
-        if unchanged, current.map({ $0.build == store.build && store.intact($0, includingFeeds: true) }) ?? true {
+        let candidate = try await prepare(sites: sites, mode: .refresh, feeds: feeds)
+        let unchanged = ["ads", "privacy"].allSatisfy { slug in
+            let next = candidate.lists[slug]
+            let old = current?.lists[slug]
+            let category = metadata.categories[slug]
+            return next?.digest == (old?.digest ?? category?.rules_sha256) &&
+                next?.version == (old?.version ?? category?.version)
+        }
+        if unchanged, current.map({ $0.build == store.build && store.intact($0) }) ?? true {
+            try FileManager.default.removeItem(at: store.folder(candidate.id))
             return nil
         }
-        return try await prepare(sites: sites, mode: .refresh, feeds: feeds)
+        return candidate
     }
 
-    func prepare(sites: SiteRules, mode: FilterMode, feeds: [String: Data] = [:]) async throws -> RuleSnapshot {
+    func prepare(sites: SiteRules, mode: FilterMode, feeds: [String: DomainFeed] = [:]) async throws -> RuleSnapshot {
         let id = UUID()
         let target = store.folder(id)
         try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
@@ -251,42 +261,82 @@ struct FilterManager: Sendable {
         let previous = store.active
         var lists = [String: RuleSnapshot.List]()
         let checked = try sites.validated()
-        for slug in ["ads","privacy"] {
+        for slug in ["ads", "privacy"] {
             try Task.checkCancellation()
-            guard let base = bundles[slug], let category = metadata.categories[slug],
-                  var rules = try JSONSerialization.jsonObject(with: Data(contentsOf: base)) as? [[String: Any]],
-                  rules.count == category.rules else { throw UpdateError("Bundled rules are unavailable.") }
-            let old = previous?.build == store.build ? previous?.lists[slug] : nil
-            let minimum = category.version ?? 0
-            var version = minimum
-            var hostsData = Data()
-            let hostsName = slug + ".hosts"
-            if mode == .refresh {
-                guard let feed = feeds[slug] else { throw UpdateError("Missing validated feed.") }
-                hostsData = feed
-            } else if mode == .settings, let previous, let old {
-                hostsData = try Data(contentsOf: store.folder(previous.id).appendingPathComponent(hostsName))
-                guard RuleStore.digest(hostsData) == old.hostsDigest else { throw UpdateError("Use Restore bundled filters to repair saved data.") }
+            guard let url = bundles[slug], let category = metadata.categories[slug] else {
+                throw UpdateError("Bundled rules are unavailable.")
             }
-            if !hostsData.isEmpty {
-                let feed = try JSONDecoder().decode(DomainFeed.self, from: hostsData)
-                guard let n = category.rotating, n > 0, n <= rules.count else { throw UpdateError("Invalid list boundary.") }
-                rules.replaceSubrange(0..<n, with: feed.rules)
-                version = feed.version
+            var data: Data
+            var baseCount = category.rules
+            var version = category.version ?? 0
+            let baseDigest: String
+            if mode == .settings, let previous, previous.build == store.build {
+                // Reuse the exact validated base, including any imported domains.
+                // The suffix belongs solely to the last site's preferences.
+                let file = store.folder(previous.id).appendingPathComponent(slug + ".json")
+                let oldData = try Data(contentsOf: file, options: .mappedIfSafe)
+                guard let old = previous.lists[slug], let end = old.baseEnd, let count = old.baseCount,
+                      end > 1, end < oldData.count, RuleStore.digest(oldData) == old.digest else {
+                    throw UpdateError("Restore bundled filters to repair saved data.")
+                }
+                data = Data(capacity: end + 1024)
+                data.append(oldData.prefix(end))
+                data.append(93) // ]
+                baseDigest = RuleStore.digest(data)
+                guard baseDigest == old.baseDigest else { throw UpdateError("Invalid saved filter boundary.") }
+                version = old.version
+                baseCount = count
+            } else {
+                let bundled = try Data(contentsOf: url, options: .mappedIfSafe)
+                guard bundled.first == 91, bundled.last == 93, RuleStore.digest(bundled) == category.rules_sha256 else {
+                    throw UpdateError("Bundled filter verification failed.")
+                }
+                if mode == .refresh {
+                    guard let feed = feeds[slug], let n = category.rotating, n > 0, n <= baseCount,
+                          let end = category.rotating_end, end > 1, end < bundled.count,
+                          bundled[end] == 44 || bundled[end] == 93 else { throw UpdateError("Invalid domain list boundary.") }
+                    data = try feed.prefix()
+                    data.append(bundled.suffix(from: end))
+                    baseCount += feed.hosts.count - n
+                    version = feed.version
+                    baseDigest = RuleStore.digest(data)
+                } else {
+                    data = Data(capacity: bundled.count + 1024)
+                    data.append(bundled)
+                    baseDigest = category.rules_sha256
+                }
             }
-            rules += checked.overlay(ads: slug == "ads")
-            guard rules.count <= 145_000 else { throw UpdateError("Safari filter limit reached.") }
-            let data = try JSONSerialization.data(withJSONObject: rules, options: [.withoutEscapingSlashes])
-            try data.write(to: target.appendingPathComponent(slug + ".json"), options: .atomic)
-            try hostsData.write(to: target.appendingPathComponent(hostsName), options: .atomic)
-            lists[slug] = .init(count: rules.count, version: version, digest: RuleStore.digest(data), hostsDigest: RuleStore.digest(hostsData))
+            let baseEnd = data.count - 1
+            let overlay = checked.overlay(ads: slug == "ads")
+            let count = baseCount + overlay.count
+            guard count <= 145_000 else { throw UpdateError("Safari filter limit reached.") }
+            if !overlay.isEmpty {
+                let suffix = try Self.encode(overlay)
+                data[baseEnd] = 44 // Replace the closing ] with a comma.
+                data.append(suffix.dropFirst())
+            }
+            try data.write(to: target.appendingPathComponent(slug + ".json"))
+            lists[slug] = .init(count: count, version: version, digest: overlay.isEmpty ? baseDigest : RuleStore.digest(data),
+                                baseDigest: baseDigest, baseEnd: baseEnd, baseCount: baseCount)
         }
         complete = true
         return RuleSnapshot(id: id, build: store.build, sites: checked, lists: lists)
     }
 
+    private static func encode(_ overlay: [[String: Any]]) throws -> Data {
+        try JSONSerialization.data(withJSONObject: overlay, options: [.sortedKeys, .withoutEscapingSlashes])
+    }
+
     func verified(_ candidate: RuleSnapshot) async -> Bool {
-        store.intact(candidate, includingFeeds: true)
+        store.intact(candidate)
+    }
+
+    func changedLists(for candidate: RuleSnapshot) -> Set<String> {
+        let previous = store.active
+        return Set(candidate.lists.keys.filter { slug in
+            let digest = previous?.lists[slug]?.digest ?? metadata.categories[slug]?.rules_sha256
+            return candidate.lists[slug]?.digest != digest
+        })
     }
 
     @MainActor
@@ -295,9 +345,22 @@ struct FilterManager: Sendable {
         try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: cache) }
         guard let compiler = WKContentRuleListStore(url: cache) else { throw UpdateError("WebKit validation unavailable.") }
-        for slug in ["ads","privacy"] {
-            let file = store.folder(candidate.id).appendingPathComponent(slug + ".json")
-            let json = try String(contentsOf: file, encoding: .utf8)
+        let old = store.active
+        for slug in ["ads", "privacy"] {
+            let json: String
+            let hash = candidate.lists[slug]?.baseDigest
+            let bundled = metadata.webkit_validated && hash == metadata.categories[slug]?.rules_sha256
+            let installed = old?.build == store.build && hash == old?.lists[slug]?.baseDigest
+            if hash != nil && (bundled || installed) {
+                // Only the locally generated suffix is new. The unchanged
+                // base has passed WebKit and the exact bytes are hash-checked.
+                let overlay = candidate.sites.overlay(ads: slug == "ads")
+                if overlay.isEmpty { continue }
+                json = String(decoding: try Self.encode(overlay), as: UTF8.self)
+            } else {
+                let file = store.folder(candidate.id).appendingPathComponent(slug + ".json")
+                json = try String(contentsOf: file, encoding: .utf8)
+            }
             try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
                 compiler.compileContentRuleList(forIdentifier: slug, encodedContentRuleList: json) { result, error in
                     if let error { c.resume(throwing: error) }

@@ -29,13 +29,15 @@ def configs(name,settings):
     return add(name+'ConfigList','XCConfigurationList',buildConfigurations=refs,defaultConfigurationIsVisible=0,defaultConfigurationName='Release')
 def group(name,children,display=None):
     return add(name,'PBXGroup',children=children,sourceTree='<group>',**({'name':display} if display else {}))
-common={'SDKROOT':'macosx','MACOSX_DEPLOYMENT_TARGET':'13.0','SWIFT_VERSION':'5.0','CLANG_ENABLE_MODULES':'YES','ENABLE_USER_SCRIPT_SANDBOXING':'YES','MARKETING_VERSION':'1.0','CURRENT_PROJECT_VERSION':'12','QUIET_BASE_ID':'dev.tryzeus.quietsafari','QUIET_RULE_GROUP':'$(DEVELOPMENT_TEAM).$(QUIET_BASE_ID).rules','CODE_SIGN_STYLE':'Automatic','ENABLE_HARDENED_RUNTIME':'YES'}
+common={'SDKROOT':'macosx','MACOSX_DEPLOYMENT_TARGET':'13.0','SWIFT_VERSION':'5.0','CLANG_ENABLE_MODULES':'YES','ENABLE_USER_SCRIPT_SANDBOXING':'YES','MARKETING_VERSION':'1.0','CURRENT_PROJECT_VERSION':'13','QUIET_BASE_ID':'dev.tryzeus.quietsafari','QUIET_RULE_GROUP':'$(DEVELOPMENT_TEAM).$(QUIET_BASE_ID).rules','CODE_SIGN_STYLE':'Automatic','ENABLE_HARDENED_RUNTIME':'YES'}
 project_config=configs('Project',common)
 app_swift=file('AppSwift','App/QuietBrowseApp.swift','sourcecode.swift')
 dashboard=file('Dashboard','App/Dashboard.swift','sourcecode.swift')
 store=file('RuleStore','Extensions/Shared/RuleStore.swift','sourcecode.swift')
 updates=file('FilterUpdates','App/FilterUpdates.swift','sourcecode.swift')
 notices=file('Notices','Filters/SOURCES.md','text')
+app_privacy=file('AppPrivacy','App/PrivacyInfo.xcprivacy','text.xml')
+ext_privacy=file('ExtPrivacy','Extensions/Shared/PrivacyInfo.xcprivacy','text.xml')
 app_info=file('AppInfo','App/Info.plist','text.plist.xml')
 app_assets=file('AppAssets','App/Assets.xcassets','folder.assetcatalog')
 metadata=file('Metadata','App/rules-metadata.json','text.json')
@@ -44,8 +46,8 @@ handler=file('Handler','Extensions/Shared/ActionRequestHandler.swift','sourcecod
 ext_ent=file('ExtEnt','Extensions/Shared/ContentBlocker.entitlements','text.plist.entitlements')
 appkit=file('AppKit','System/Library/Frameworks/AppKit.framework','wrapper.framework','SDKROOT')
 app_prod=product('AppProduct','QuietBrowse.app','wrapper.application')
-app_group=group('AppGroup',[app_swift,dashboard,updates,app_assets,metadata,notices,app_info,app_ent],'App')
-shared_group=group('SharedGroup',[handler,store,ext_ent,appkit],'Shared')
+app_group=group('AppGroup',[app_swift,dashboard,updates,app_assets,metadata,notices,app_privacy,app_info,app_ent],'App')
+shared_group=group('SharedGroup',[handler,store,ext_privacy,ext_ent,appkit],'Shared')
 ext_groups=[shared_group]; products=[app_prod]; targets=[]; embed=[]; dependencies=[]
 for title,slug in [('Ads','ads'),('Privacy','privacy')]:
     name='QuietBrowse'+title
@@ -54,7 +56,7 @@ for title,slug in [('Ads','ads'),('Privacy','privacy')]:
     rules=file(title+'Rules','Extensions/'+title+'/blockerList.json','text.json')
     ext_groups.append(group(title+'Group',[plist,rules],title))
     sources=phase(title+'Sources','PBXSourcesBuildPhase',[bfile(title+'HandlerBuild',handler),bfile(title+'StoreBuild',store)])
-    resources=phase(title+'Resources','PBXResourcesBuildPhase',[bfile(title+'RulesBuild',rules)])
+    resources=phase(title+'Resources','PBXResourcesBuildPhase',[bfile(title+'RulesBuild',rules),bfile(title+'PrivacyBuild',ext_privacy)])
     # Safari's macOS extension bootstrap needs the AppKit PlugInKit subsystem.
     frameworks=phase(title+'Frameworks','PBXFrameworksBuildPhase',[bfile(title+'AppKitBuild',appkit)])
     cfg=configs(title,{'PRODUCT_NAME':name,'PRODUCT_BUNDLE_IDENTIFIER':'$(QUIET_BASE_ID).'+slug,'INFOPLIST_FILE':'Extensions/'+title+'/Info.plist','GENERATE_INFOPLIST_FILE':'NO','CODE_SIGN_ENTITLEMENTS':'Extensions/Shared/ContentBlocker.entitlements','SKIP_INSTALL':'YES','APPLICATION_EXTENSION_API_ONLY':'YES','LD_RUNPATH_SEARCH_PATHS':['$(inherited)','@executable_path/../Frameworks','@executable_path/../../../../Frameworks']})
@@ -63,7 +65,7 @@ for title,slug in [('Ads','ads'),('Privacy','privacy')]:
     dependencies.append(add(title+'Dependency','PBXTargetDependency',target=target,targetProxy=proxy))
     embed.append(bfile(title+'Embed',prod,{'ATTRIBUTES':['RemoveHeadersOnCopy','CodeSignOnCopy']}))
 app_sources=phase('AppSources','PBXSourcesBuildPhase',[bfile('AppSwiftBuild',app_swift),bfile('DashboardBuild',dashboard),bfile('StoreBuild',store),bfile('UpdatesBuild',updates)])
-app_resources=phase('AppResources','PBXResourcesBuildPhase',[bfile('AppAssetsBuild',app_assets),bfile('MetadataBuild',metadata),bfile('NoticeBuild',notices)])
+app_resources=phase('AppResources','PBXResourcesBuildPhase',[bfile('AppAssetsBuild',app_assets),bfile('MetadataBuild',metadata),bfile('NoticeBuild',notices),bfile('AppPrivacyBuild',app_privacy)])
 app_frameworks=phase('AppFrameworks','PBXFrameworksBuildPhase',[])
 app_embed=phase('AppEmbed','PBXCopyFilesBuildPhase',embed,dstPath='',dstSubfolderSpec=13,name='Embed App Extensions')
 app_config=configs('App',{'PRODUCT_NAME':'QuietBrowse','PRODUCT_BUNDLE_IDENTIFIER':'$(QUIET_BASE_ID)','ASSETCATALOG_COMPILER_APPICON_NAME':'AppIcon','GENERATE_INFOPLIST_FILE':'YES','INFOPLIST_FILE':'App/Info.plist','INFOPLIST_KEY_CFBundleDisplayName':'QuietBrowse','INFOPLIST_KEY_LSApplicationCategoryType':'public.app-category.utilities','CODE_SIGN_ENTITLEMENTS':'App/QuietBrowse.entitlements','LD_RUNPATH_SEARCH_PATHS':['$(inherited)','@executable_path/../Frameworks']})

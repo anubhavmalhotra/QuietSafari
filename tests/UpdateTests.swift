@@ -55,7 +55,7 @@ import Foundation
         var sources = [String:Data]()
         var bundles = [String:URL]()
         let fullLists = metadata.categories.values.allSatisfy { ($0.rotating ?? 0) > 0 }
-        if !fullLists && (CommandLine.arguments.contains("--online") || CommandLine.arguments.contains("--cached")) {
+        if !fullLists && CommandLine.arguments.contains("--cached") {
             throw UpdateError("Domain refresh requires a build with both upstream lists.")
         }
         for slug in ["ads","privacy"] {
@@ -63,9 +63,7 @@ import Foundation
             let url = base.appendingPathComponent("Extensions/\(slug.capitalized)/blockerList.json")
             bundles[slug] = url
             if !fullLists { continue }
-            if CommandLine.arguments.contains("--online") {
-                sources[slug] = try await FeedDownload().get(slug)
-            } else if CommandLine.arguments.contains("--cached") {
+            if CommandLine.arguments.contains("--cached") {
                 sources[slug] = try Data(contentsOf: base.appendingPathComponent("Filters/cache/\(cat.source.name).txt"))
             } else {
                 sources[slug] = try fixture(cat, url)
@@ -73,19 +71,9 @@ import Foundation
             let source = sources[slug]!
             let feed = try DomainFeed.parse(source, category: cat, previous: cat.version!)
             if feed.version == cat.version {
-                let rules = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [[String:Any]]
-                let reference = Array(rules.prefix(cat.rotating!))
-                let a = try JSONSerialization.data(withJSONObject: reference, options: .sortedKeys)
-                let b = try JSONSerialization.data(withJSONObject: feed.rules, options: .sortedKeys)
-                if a != b {
-                    func patterns(_ list: [[String:Any]]) -> Set<String> {
-                        Set(list.map { ($0["trigger"] as! [String:Any])["url-filter"] as! String })
-                    }
-                    print("Only Python", patterns(reference).subtracting(patterns(feed.rules)).prefix(8))
-                    print("Only Swift", patterns(feed.rules).subtracting(patterns(reference)).prefix(8))
-                    fflush(stdout)
-                    throw UpdateError("Native and generator filters differ.")
-                }
+                let reference = try Data(contentsOf: url).prefix(cat.rotating_end!)
+                let encoded = try feed.prefix()
+                guard reference == encoded else { throw UpdateError("Native and generated rule bytes differ.") }
             }
             mustReject { _ = try DomainFeed.parse(Data("bad".utf8), category: cat, previous: 0) }
             mustReject { _ = try DomainFeed.parse(source, category: cat, previous: feed.version+1) }
@@ -95,9 +83,24 @@ import Foundation
             fflush(stdout)
         }
         let manager = FilterManager(store: store, metadata: metadata, bundles: bundles)
+        let files = ["easyprivacy.txt", "easylist.txt"].map { root.appendingPathComponent($0) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        mustReject { _ = try LocalLists.read([files[0]]) }
+        mustReject { _ = try LocalLists.read([URL(string: "https://example.org/easylist.txt")!, files[0]]) }
+        if fullLists {
+            if !CommandLine.arguments.contains("--cached") || metadata.categories.allSatisfy({ RuleStore.digest(sources[$0.key]!) == $0.value.source.sha256 }) {
+                let noChange = try await manager.refresh(sites: SiteRules(), sources: sources)
+                precondition(noChange == nil)
+            }
+            for (index, slug) in ["privacy", "ads"].enumerated() {
+                sources[slug]!.append(Data("\n||new-\(slug).example^\n".utf8))
+                try sources[slug]!.write(to: files[index])
+            }
+            mustReject { _ = try LocalLists.read([files[0], files[0]]) }
+        }
         func updated() async throws -> RuleSnapshot {
             if fullLists {
-                guard let candidate = try await manager.refresh(sites: scoped, sources: sources) else {
+                guard let candidate = try await manager.importLists(sites: scoped, files: files) else {
                     throw UpdateError("Expected changed or repaired filters.")
                 }
                 return candidate
@@ -107,6 +110,11 @@ import Foundation
         let first = try await updated()
         precondition(store.active == nil)
         try await manager.activate(first) {}
+        var oneEdit = scoped
+        oneEdit.privacyPaused.append("one-more.example")
+        let edited = try await manager.prepare(sites: oneEdit, mode: .settings)
+        precondition(manager.changedLists(for: edited) == ["privacy"])
+        try FileManager.default.removeItem(at: store.folder(edited.id))
         for slug in ["ads","privacy"] {
             let file = store.verifiedRules(for: slug)!
             let json = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as! [[String:Any]]
@@ -122,6 +130,15 @@ import Foundation
             } catch { precondition(store.active?.id == first.id) }
         }
         let second = try await manager.prepare(sites: SiteRules(), mode: .settings)
+        for slug in ["ads", "privacy"] {
+            let file = store.folder(second.id).appendingPathComponent(slug + ".json")
+            let data = try Data(contentsOf: file)
+            precondition(second.lists[slug]?.baseDigest == first.lists[slug]?.baseDigest)
+            precondition(RuleStore.digest(data) == first.lists[slug]?.baseDigest)
+            if fullLists {
+                precondition(data.range(of: Data("new-\(slug)".utf8)) != nil)
+            }
+        }
         var attempts = 0
         do {
             try await manager.activate(second) {

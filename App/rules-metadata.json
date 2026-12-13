@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-13T16:59:39.859834+00:00",
+  "generated_at": "2026-12-13T17:09:52.065936+00:00",
   "categories": {
     "ads": {
       "seed_accepted_lines": 239,
@@ -200,7 +200,9 @@
         "sha256": "b528455e7b2e80e70c67a32314973b05cc938959ec96a494fea589eb947eb798",
         "license": "CC BY-SA 3.0",
         "attribution": "The EasyList authors"
-      }
+      },
+      "rules_sha256": "b9b9a70402d95905703dd2c37a5de637b2de31df4af294d5fbb8b7d7334fdae2",
+      "rotating_end": 6738541
     },
     "privacy": {
       "seed_accepted_lines": 88,
@@ -327,9 +329,10 @@
         "stripe.network",
         "stripecdn.com"
       ],
-      "rules": 53142,
-      "block": 52363,
+      "rules": 53162,
+      "block": 52382,
       "ignore-previous-rules": 779,
+      "block-cookies": 1,
       "version": 202612131643,
       "source": {
         "name": "easyprivacy",
@@ -337,7 +340,9 @@
         "sha256": "be10055c141b594e8f11b867162ceb078d17291cc793cdd613279b06f98804d6",
         "license": "CC BY-SA 3.0",
         "attribution": "The EasyList authors"
-      }
+      },
+      "rules_sha256": "b555a3c511777db78ecc6ec740c7bdad62e496588867fae2b601a3a82cb351ff",
+      "rotating_end": 6523327
     }
   },
   "mode": "upstream",

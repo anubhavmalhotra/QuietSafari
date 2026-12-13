@@ -1,0 +1,73 @@
+import AppKit
+import WebKit
+
+// Offline, synthetic DOM work only. No real websites or persistent store.
+// Alternate which case goes first, discard warm-up and verify CSS actually
+// switched on each navigation. The one control ad is outside the timed loop.
+@main @MainActor
+struct PageBenchmark {
+    enum Failure: Error { case wrongFilterState, timedOut }
+
+    static func main() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = WKContentRuleListStore(url: root)!
+        var lists = [WKContentRuleList]()
+        for slug in ["Ads", "Privacy"] {
+            let json = try String(contentsOfFile: "Extensions/\(slug)/blockerList.json", encoding: .utf8)
+            let compiled = try await store.compileContentRuleList(forIdentifier: slug, encodedContentRuleList: json)
+            lists.append(compiled!)
+        }
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 1000, height: 800), configuration: config)
+
+        func sample(_ enabled: Bool) async throws -> Double {
+            let controller = config.userContentController
+            controller.removeAllContentRuleLists()
+            if enabled { lists.forEach { controller.add($0) } }
+            let marker = UUID().uuidString
+            let page = """
+            <!doctype html><meta charset="utf-8">
+            <ins id="control" class="adsbygoogle">Test</ins><main></main>
+            <script>
+              const feed = document.querySelector('main')
+              const row = '<article class="card"><header>Title</header><p>Article</p><aside>More</aside></article>'
+              const batch = row.repeat(100)
+              const filtered = getComputedStyle(document.querySelector('#control')).display === 'none'
+              const start = performance.now()
+              for (let i = 0; i < 10; ++i) {
+                  feed.insertAdjacentHTML('beforeend', batch)
+                  if (!feed.offsetHeight) throw Error('Invisible feed')
+              }
+              window.measurement = { id: '\(marker)', filtered, ms: performance.now() - start }
+            </script>
+            """
+            web.loadHTMLString(page, baseURL: URL(string: "https://publisher.example/"))
+            for _ in 0..<200 {
+                try await Task.sleep(nanoseconds: 20_000_000)
+                let result = try await web.evaluateJavaScript("window.measurement || {}")
+                guard let sample = result as? [String: Any], sample["id"] as? String == marker else { continue }
+                guard sample["filtered"] as? Bool == enabled, let ms = sample["ms"] as? Double else {
+                    throw Failure.wrongFilterState
+                }
+                return ms
+            }
+            throw Failure.timedOut
+        }
+        var results = [false: [Double](), true: [Double]()]
+        for i in 0...15 {
+            for enabled in [i.isMultiple(of: 2), !i.isMultiple(of: 2)] {
+                let ms = try await sample(enabled)
+                if i > 0 { results[enabled]!.append(ms) }
+            }
+        }
+        for enabled in [false, true] {
+            let median = results[enabled]!.sorted()[7]
+            print(String(format: "Median of 15 local pages · 1,000 cards, 10 layouts · filters %@ · %.2f ms",
+                         enabled ? "on" : "off", median))
+        }
+    }
+}

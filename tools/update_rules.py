@@ -225,10 +225,29 @@ def scoped_cosmetic(line, trusted, exemptions, generic=()):
         trigger['if-domain'] = kept
     return item
 
+def privacy_rules():
+    # Fixed rules, never loaded from user-supplied lists. Match the actual
+    # endpoint, not text in a query string or a similarly named article.
+    origin = r'^https?://[^/?#]+/'
+    paths = ('cdn-cgi/rum', '_vercel/insights/script.js', '_vercel/insights/view',
+             '_vercel/insights/event', '_vercel/speed-insights/script.js',
+             '_vercel/speed-insights/vitals', 'matomo.php', 'piwik.php', 'g/collect')
+    rules = []
+    for path in paths:
+        for boundary in (r'\?', '$'):
+            rules.append(rule({'url-filter': origin + escape_literal(path) + boundary,
+                               'resource-type': ['script', 'image', 'raw']}, 'block'))
+    rules.append(rule({'url-filter': '.*', 'resource-type': ['ping']}, 'block'))
+    rules.append(rule({'url-filter': '.*', 'load-type': ['third-party']}, 'block-cookies'))
+    return rules
+
 ROTATING = re.compile(r'\|\|([a-z0-9.-]+)\^(?:\$third-party)?')
-def compile_lists(seed, upstream='', custom='', allow=(), cap=CAP):
+def compile_lists(seed, upstream='', custom='', allow=(), cap=CAP, *, privacy=False):
     stats = collections.Counter()
-    buckets = {k: [] for k in ('network','exception','cosmetic','site')}
+    buckets = {k: [] for k in ('network','exception','cosmetic','privacy','site')}
+    # Network exceptions cannot restore cookies or pings. Explicit site
+    # pauses follow these actions, so a user can still resolve breakage.
+    if privacy: buckets['privacy'] = privacy_rules()
     unsafe = set()
     css_excluded = prepare_cosmetics([('seed',seed),('upstream',upstream),('custom',custom)])
     protected = set(protected_domains())
@@ -310,8 +329,8 @@ def compile_lists(seed, upstream='', custom='', allow=(), cap=CAP):
         stats['protected'] = sorted(protected)
         buckets['network'][:0] = [network('||'+d+'^$third-party')[2][0] for d in sorted(rotating)]
     unique, seen = [], set()
-    for kind in ('network','exception','cosmetic','site'):
-        for r in buckets[kind]:
+    for bucket in buckets.values():
+        for r in bucket:
             key = json.dumps(r, sort_keys=True)
             if key not in seen: seen.add(key); unique.append(r)
     validate(unique, cap)
@@ -329,7 +348,7 @@ def validate(rules, cap=CAP):
             raise ValueError('Unsupported regex')
         re.compile(p, re.ASCII)
         if 'if-domain' in t and 'unless-domain' in t: raise ValueError('Conflicting domains')
-        if a['type'] not in ('block','css-display-none','ignore-previous-rules'): raise ValueError('Bad action')
+        if a['type'] not in ('block','block-cookies','css-display-none','ignore-previous-rules'): raise ValueError('Bad action')
         if a['type'] == 'css-display-none' and not a.get('selector'): raise ValueError('Missing selector')
 
 def download(url):
@@ -355,7 +374,8 @@ def write_atomic(path, content):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument('--offline', action='store_true', help='require both cached feeds, without downloading')
+    mode.add_argument('--offline', action='store_true', help='require both cached feeds (default)')
+    mode.add_argument('--download', action='store_true', help='explicitly download both public feeds for the build')
     mode.add_argument('--seed-only', action='store_true', help='generate only independent seed/custom rules')
     parser.add_argument('--skip-webkit-validation', action='store_true', help='skip real WebKit compilation (not recommended on Mac)')
     args = parser.parse_args()
@@ -366,7 +386,7 @@ def main():
         source_path = FILTERS/'cache'/(name+'.txt')
         raw = None; text = ''
         if args.seed_only: pass
-        elif args.offline:
+        elif not args.download:
             if not source_path.is_file():
                 raise ValueError('Missing cached feeds. Download both lists or explicitly use --seed-only.')
             raw = source_path.read_bytes(); text = raw.decode('utf-8-sig')
@@ -376,14 +396,24 @@ def main():
             if not text.lstrip().startswith('[Adblock Plus') or ('! title: '+name) not in text[:500].lower():
                 raise ValueError('Unexpected filter source')
             metadata['mode'] = 'upstream'
-        rules, stats = compile_lists((FILTERS/(category+'.txt')).read_text(), text, (FILTERS/('custom-'+category+'.txt')).read_text(), allow)
+        rules, stats = compile_lists((FILTERS/(category+'.txt')).read_text(), text,
+                                     (FILTERS/('custom-'+category+'.txt')).read_text(),
+                                     allow, privacy=category == 'privacy')
         if raw is not None:
             version = re.search(r'^! Version: ([0-9]{12})$',text,re.M)
             if not version or stats.get('rotating',0)<30000: raise ValueError('Incomplete feed')
             stats['version'] = int(version[1])
         stats['source'] = {'name':name, 'url':url, 'sha256': hashlib.sha256(raw).hexdigest(), 'license':'CC BY-SA 3.0', 'attribution':'The EasyList authors'} if raw is not None else {'name':'Bundled seed only'}
         metadata['categories'][category] = stats
-        outputs[ROOT/'Extensions'/category.capitalize()/'blockerList.json'] = json.dumps(rules, separators=(',',':'), ensure_ascii=True).encode()
+        # The app splices validated domains at this byte boundary without
+        # deserializing the immutable, signed bundle into 100k dictionaries.
+        encoded = json.dumps(rules, separators=(',',':'), ensure_ascii=True).encode()
+        stats['rules_sha256'] = hashlib.sha256(encoded).hexdigest()
+        if stats.get('rotating'):
+            prefix = json.dumps(rules[:stats['rotating']], separators=(',',':'), ensure_ascii=True).encode()[:-1]
+            if not encoded.startswith(prefix): raise ValueError('Invalid domain prefix')
+            stats['rotating_end'] = len(prefix)
+        outputs[ROOT/'Extensions'/category.capitalize()/'blockerList.json'] = encoded
     if metadata['mode']=='upstream' and not all('version' in c for c in metadata['categories'].values()):
         raise ValueError('Incomplete cache. Supply both lists or use --seed-only.')
     # Compile BOTH candidate lists before replacing either existing ruleset.

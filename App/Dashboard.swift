@@ -1,18 +1,14 @@
 import SwiftUI
-import Combine
+import UniformTypeIdentifiers
 
 struct Dashboard: View {
     @StateObject private var model = DashboardModel()
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage("dailyDomainChecks") private var daily = false
-    private let clock = Timer.publish(every: 3600, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        DashboardContent(model: model, daily: $daily)
+        DashboardContent(model: model)
             .task { await model.refresh() }
             .onChange(of: scenePhase) { phase in if phase == .active { Task { await model.refresh() } } }
-            .onReceive(clock) { _ in if daily { Task { await model.refresh() } } }
-            .onChange(of: daily) { value in if value { Task { await model.refresh() } } }
             .sheet(isPresented: $model.editing) { SiteEditor(model: model) }
             .sheet(isPresented: $model.notices) { LicenseView() }
             .alert("Restore bundled filters?", isPresented: $model.restore) {
@@ -20,15 +16,15 @@ struct Dashboard: View {
                 Button("Cancel", role: .cancel) {}
             } message: {
                 Text(model.unreadable
-                     ? "The saved settings are unreadable and will be replaced. Daily checks will turn off."
-                     : "Your site rules stay in place. Daily domain checks will turn off.")
+                     ? "The saved settings are unreadable and will be replaced."
+                     : "Your site rules stay in place. Imported domains will be replaced by the bundled lists.")
             }
     }
 }
 
 struct DashboardContent: View {
     @ObservedObject var model: DashboardModel
-    @Binding var daily: Bool
+    @State private var importing = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -67,10 +63,10 @@ struct DashboardContent: View {
                         Spacer()
                         Button("Restore…") { model.restore = true }
                     }.padding(14)
-                } else if model.supportsUpdates {
-                    updates
+                } else if model.supportsImports {
+                    localFilters
                 } else {
-                    Text("Using bundled filters. Updates require full lists and shared app storage.")
+                    Text("Using bundled filters. All filtering happens on this Mac.")
                         .font(.callout).foregroundStyle(.secondary).padding(14)
                 }
             }.panel()
@@ -92,7 +88,7 @@ struct DashboardContent: View {
                 }.padding(.horizontal, 4)
             }
             HStack {
-                Label("No browsing history or telemetry", systemImage: "hand.raised")
+                Label("Works offline · No telemetry", systemImage: "hand.raised")
                 Spacer()
                 Button("Sources and licenses") { model.notices = true }.buttonStyle(.link)
             }.font(.callout).foregroundStyle(.secondary).padding(.horizontal, 4)
@@ -147,37 +143,34 @@ struct DashboardContent: View {
         }.padding(14).accessibilityElement(children: .combine)
     }
 
-    private var updates: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
-                symbol("arrow.triangle.2.circlepath", .teal)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Domain updates").font(.headline)
-                    if let date = model.lastCheck {
-                        Text("Checked \(date.formatted(date: .abbreviated, time: .shortened))")
-                            .font(.callout).foregroundStyle(.secondary)
-                    } else {
-                        Text("Using bundled domains").font(.callout).foregroundStyle(.secondary)
-                    }
-                }
-                Spacer()
-                Button("Update now") { Task { await model.apply(.refresh) } }
-                Menu {
-                    Button("Restore bundled filters…") { model.restore = true }
-                } label: { Image(systemName: "ellipsis.circle") }
-                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-                    .accessibilityLabel("More filter options").help("Restore bundled filters")
+    private var localFilters: some View {
+        HStack(spacing: 12) {
+            symbol("internaldrive", .teal)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Offline filters").font(.headline)
+                Text("Import easylist.txt and easyprivacy.txt together.")
+                    .font(.callout).foregroundStyle(.secondary)
             }
-            HStack {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Check daily while the app is open")
-                    Text("Updates contact easylist.to. Site rules stay on this Mac.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer()
-                Toggle("Daily checks", isOn: $daily).labelsHidden().toggleStyle(.switch).controlSize(.small)
-            }.padding(.leading, 44)
-        }.padding(14)
+            Spacer()
+            Button("Import…") { importing = true }
+                .help("Select two local filter files")
+            Menu {
+                Button("Restore bundled filters…") { model.restore = true }
+            } label: { Image(systemName: "ellipsis.circle") }
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                .accessibilityLabel("More filter options").help("Restore bundled filters")
+        }
+        .padding(14)
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.plainText],
+                      allowsMultipleSelection: true) { result in
+            switch result {
+            case .success(let files):
+                Task { await model.apply(.refresh, files: files) }
+            case .failure:
+                model.failure = true
+                model.message = "Could not open the selected files. Choose two local text files."
+            }
+        }
     }
 }
 
@@ -196,10 +189,10 @@ private struct ProtectionHeader: View {
         if model.needsRepair { return ("Filters need attention", "Saved site rules may be unavailable until you restore filters.") }
         if !model.errors.isEmpty { return ("Check Safari settings", "Safari couldn’t confirm the status of both extensions.") }
         if model.status.count < 2 { return ("Checking protection…", "Reading extension settings from Safari.") }
-        if model.enabled == 2 { return ("Both blockers are on", "Safari keeps filtering after you quit QuietBrowse.") }
-        if model.enabled == 0 { return ("Set up protection", "Enable QuietBrowse in Safari Settings → Extensions.") }
-        if model.status["ads"] == true { return ("Ad blocking is on", "Enable Privacy in Safari for extra tracker protection.") }
-        return ("Privacy is on", "Enable Ads in Safari to block ads and hide sponsored items.")
+        if model.enabled == 2 { return ("Both blockers are on", "Safari filters ads, trackers and third-party cookies.") }
+        if model.enabled == 0 { return ("Set up protection", "Enable Privacy and Ads in Safari Settings → Extensions.") }
+        if model.status["ads"] == true { return ("Ad blocking is on", "Tracking protection is off. Enable Privacy in Safari.") }
+        return ("Privacy is on", "Enable Ads in Safari to block sponsored placements.")
     }
 
     var body: some View {
@@ -340,8 +333,6 @@ private struct LicenseView: View {
                     .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
             }
             HStack {
-                Link("EasyList", destination: URL(string: "https://easylist.to/")!)
-                Link("CC BY-SA 3.0", destination: URL(string: "https://creativecommons.org/licenses/by-sa/3.0/")!)
                 Spacer()
                 Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
             }

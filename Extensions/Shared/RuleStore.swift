@@ -28,7 +28,10 @@ struct RuleSnapshot: Codable, Sendable {
         let count: Int
         let version: Int
         let digest: String
-        let hostsDigest: String
+        // Optional for migration from builds that stored a separate host file.
+        let baseDigest: String?
+        let baseEnd: Int?
+        let baseCount: Int?
     }
     let id: UUID
     let build: String
@@ -66,16 +69,12 @@ struct RuleStore: Sendable {
 
     // Check the same generation for both lists, including when one file
     // was damaged. Never serve a mixed pair of custom and bundled filters.
-    func intact(_ snapshot: RuleSnapshot, includingFeeds: Bool = false) -> Bool {
-        func matches(_ name: String, _ digest: String) -> Bool {
-            let file = folder(snapshot.id).appendingPathComponent(name)
-            guard let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return false }
-            return Self.digest(data) == digest
-        }
+    func intact(_ snapshot: RuleSnapshot) -> Bool {
         return ["ads", "privacy"].allSatisfy { slug in
-            guard let list = snapshot.lists[slug] else { return false }
-            return matches(slug + ".json", list.digest) &&
-                (!includingFeeds || matches(slug + ".hosts", list.hostsDigest))
+            let file = folder(snapshot.id).appendingPathComponent(slug + ".json")
+            guard let list = snapshot.lists[slug],
+                  let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return false }
+            return Self.digest(data) == list.digest
         }
     }
 

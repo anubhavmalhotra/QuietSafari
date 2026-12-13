@@ -51,6 +51,27 @@ class RuleTests(unittest.TestCase):
     def test_trackers(self):
         for url in ('https://www.google-analytics.com/g/collect','https://connect.facebook.net/en_US/fbevents.js','https://static.hotjar.com/c/hotjar-1.js','https://api.mixpanel.com/track','https://www.facebook.com/tr?id=123'):
             self.assertTrue(blocked(self.privacy,url),url)
+
+    def test_strict_privacy_and_site_override(self):
+        url = 'https://cdn.example/photo.jpg'
+        def kinds(rules, **kwargs):
+            return {item['type'] for item in actions(rules, url, **kwargs)}
+        self.assertIn('block-cookies', kinds(self.privacy, resource='image'))
+        self.assertNotIn('block-cookies', kinds(self.privacy, third=False))
+        self.assertNotIn('block-cookies', kinds(self.ads))
+        self.assertIn('block', kinds(self.privacy, resource='ping', third=False))
+        self.assertIn('block', kinds(self.privacy, resource='ping'))
+        rules, _ = u.compile_lists('@@||cdn.example^', allow=['paused.example'], privacy=True)
+        self.assertEqual(kinds(rules, resource='ping'), {'block', 'block-cookies'})
+        self.assertEqual(kinds(rules, page='https://paused.example/', resource='ping'), set())
+
+    def test_first_party_measurement_path_boundaries(self):
+        base = 'https://publisher.example/'
+        for path in ('cdn-cgi/rum?', '_vercel/insights/view', 'matomo.php?idsite=1', 'g/collect?v=2'):
+            self.assertTrue(blocked(self.privacy, base + path, base, 'raw', False))
+            self.assertFalse(blocked(self.privacy, base + path, base, 'document', False))
+        for path in ('app.js?return=/matomo.php', 'matomo.phpx', 'g/collections', 'cdn-cgi/rumors'):
+            self.assertFalse(blocked(self.privacy, base + path, base, 'raw', False))
     def test_legitimate_resources(self):
         for url in ('https://accounts.google.com/o/oauth2/auth','https://www.google.com/recaptcha/api.js','https://www.youtube.com/watch?v=123','https://rr1.googlevideo.com/videoplayback?foo=1','https://www.amazon.com/gp/cart/view.html','https://js.stripe.com/v3/','https://www.facebook.com/login','https://notdoubleclick.net/asset.js','https://doubleclick.net.example.org/a','https://cdn.example.org/doubleclick.net/path','https://www.google.com/search?q=books','https://www.reddit.com/api/v1/me'):
             for rules in (self.ads,self.privacy): self.assertFalse(blocked(rules,url),url)

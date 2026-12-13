@@ -118,5 +118,12 @@ struct BrowserTests {
                         loaded: essential + ["ad", "player"])
         try await check("allow-trackers.example", slots + requests, hidden: hiddenSlots,
                         loaded: ["analytics", "nested", "checkout", "login"])
+        let analytics = """
+            <script id="insights" src="qbtest://metrics.example/_vercel/insights/script.js"></script>
+            <script id="matomo" src="qbtest://metrics.example/matomo.php?idsite=1"></script>
+            <script id="ordinary" src="qbtest://metrics.example/app.js?next=/matomo.php"></script>
+            """
+        try await check("publisher.example", analytics, hidden: [], loaded: ["ordinary"])
+        try await check("allow-trackers.example", analytics, hidden: [], loaded: ["insights", "matomo", "ordinary"])
     }
 }

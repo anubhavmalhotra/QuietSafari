@@ -5,6 +5,13 @@ import AppKit
 
 @main
 struct QuietBrowseApp: App {
+    init() {
+        // Retire the old updater's schedule and timestamps, including on upgrade.
+        for key in ["dailyDomainChecks", "lastCheck", "attempt"] {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
+    }
+
     var body: some Scene {
         Window("QuietBrowse", id: "dashboard") { Dashboard() }
             .windowResizability(.contentSize)
@@ -34,14 +41,13 @@ final class DashboardModel: ObservableObject {
     @Published var needsRepair = false
     @Published var failure = false
     @Published var current: RuleSnapshot?
-    @Published var lastCheck = UserDefaults.standard.object(forKey: "lastCheck") as? Date
     let metadata: RuleMetadata?
     let manager: FilterManager?
     var sites: SiteRules { current?.sites ?? SiteRules() }
 
     var unreadable: Bool { needsRepair && current == nil }
     var enabled: Int { status.values.filter { $0 }.count }
-    var supportsUpdates: Bool {
+    var supportsImports: Bool {
         manager != nil && Blocker.all.allSatisfy { (metadata?.categories[$0.id]?.rotating ?? 0) > 0 }
     }
 
@@ -52,7 +58,7 @@ final class DashboardModel: ObservableObject {
     }
 
     func openSettings() {
-        let target = Blocker.all.first { status[$0.id] != true } ?? Blocker.all[0]
+        let target = Blocker.all.reversed().first { status[$0.id] != true } ?? Blocker.all[0]
         SFSafariApplication.showPreferencesForExtension(withIdentifier: target.identifier) { error in
             guard error != nil else { return }
             Task { @MainActor in
@@ -83,11 +89,6 @@ final class DashboardModel: ObservableObject {
             needsRepair = FileManager.default.fileExists(atPath: manager.store.pointer.path)
         }
         busy = false
-        if supportsUpdates, !needsRepair, UserDefaults.standard.bool(forKey: "dailyDomainChecks"),
-                  Date().timeIntervalSince(lastCheck ?? .distantPast) >= 86_400,
-                  Date().timeIntervalSince(UserDefaults.standard.object(forKey: "attempt") as? Date ?? .distantPast) >= 3600 {
-            await apply(.refresh)
-        }
     }
 
     private func readStates() async {
@@ -103,11 +104,11 @@ final class DashboardModel: ObservableObject {
         }
     }
 
-    private func reloadEnabled() async throws {
+    private func reloadEnabled(only changed: Set<String>? = nil) async throws {
         await readStates()
         guard errors.isEmpty else { throw UpdateError("Could not check extension status. Try again in Safari Settings.") }
         var failed = false
-        for b in Blocker.all where status[b.id] == true {
+        for b in Blocker.all where status[b.id] == true && (changed?.contains(b.id) ?? true) {
             do { try await SFContentBlockerManager.reloadContentBlocker(withIdentifier: b.identifier) }
             catch { failed = true }
         }
@@ -126,41 +127,32 @@ final class DashboardModel: ObservableObject {
     }
 
     @discardableResult
-    func apply(_ mode: FilterMode, sites: SiteRules? = nil) async -> Bool {
+    func apply(_ mode: FilterMode, sites: SiteRules? = nil, files: [URL] = []) async -> Bool {
         guard !busy, let manager else { return false }
         busy = true
         defer { current = manager.store.active; busy = false }
         failure = false
-        message = mode == .refresh ? "Checking EasyList and EasyPrivacy…" : "Preparing filters…"
-        if mode == .refresh { UserDefaults.standard.set(Date(), forKey: "attempt") }
+        message = mode == .refresh ? "Checking local filter files…" : "Preparing filters…"
         do {
             let candidate: RuleSnapshot?
             if mode == .refresh {
-                candidate = try await manager.refresh(sites: sites ?? self.sites)
+                candidate = try await manager.importLists(sites: sites ?? self.sites, files: files)
             } else {
                 candidate = try await manager.prepare(sites: sites ?? self.sites, mode: mode)
             }
             if let candidate {
                 message = "Validating filters with WebKit…"
+                let changed = mode == .settings ? manager.changedLists(for: candidate) : nil
                 try await manager.activate(candidate) {
                     self.message = "Reloading Safari extensions…"
-                    try await self.reloadEnabled()
+                    try await self.reloadEnabled(only: changed)
                 }
                 needsRepair = false
             }
-            if mode == .refresh {
-                lastCheck = Date()
-                UserDefaults.standard.set(lastCheck, forKey: "lastCheck")
-            }
-            if mode == .reset || mode == .upgrade {
-                if mode == .reset { UserDefaults.standard.set(false, forKey: "dailyDomainChecks") }
-                UserDefaults.standard.removeObject(forKey: "lastCheck")
-                lastCheck = nil
-            }
             if mode == .reset {
-                message = "Bundled filters restored. Daily checks are off."
+                message = "Bundled filters restored."
             } else if candidate == nil {
-                message = "Your domain lists are up to date."
+                message = "These domain lists are already installed."
             } else {
                 message = enabled > 0 ? "Filters saved. Refresh open tabs to apply." : "Filters saved. Enable a blocker in Safari to use them."
             }
